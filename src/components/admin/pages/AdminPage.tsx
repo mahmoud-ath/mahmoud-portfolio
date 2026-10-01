@@ -7,7 +7,6 @@
 import React, { useState, useEffect } from 'react';
 import AdminDashboard from '../components/AdminDashboard';
 import AdminLogin from '../components/AdminLogin';
-import { LogOut } from 'lucide-react';
 
 const AdminPage: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -46,21 +45,7 @@ const AdminPage: React.FC = () => {
   }
 
   return (
-    <div>
-      {/* Logout Button in Top Right */}
-      <div className="fixed top-4 right-4 z-50">
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition font-medium"
-        >
-          <LogOut size={18} />
-          Logout
-        </button>
-      </div>
-
-      {/* Admin Dashboard */}
-      <AdminDashboard />
-    </div>
+    <AdminDashboard onLogout={handleLogout} />
   );
 };
 

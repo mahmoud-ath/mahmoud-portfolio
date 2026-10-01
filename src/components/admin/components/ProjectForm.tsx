@@ -1,10 +1,10 @@
 /**
  * Project Form Component
- * Reusable form for creating and editing projects
- * Handles all project fields with validation
+ * Tabbed editor for creating and editing projects
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText, GripVertical, Image as ImageIcon, Loader2, PlayCircle, Save, Star, Trash2, Upload, X } from 'lucide-react';
 import { Project, ProjectCategory, ProjectTier, ProjectType, DifficultyLevel } from '../../../lib/types/Project_Section';
 
 interface ProjectFormProps {
@@ -15,10 +15,166 @@ interface ProjectFormProps {
   mode: 'create' | 'edit';
 }
 
-const CATEGORIES: ProjectCategory[] = ['web-dev', 'machine-learning', 'data-analyst'];
-const TIERS: ProjectTier[] = ['flagship', 'major', 'standard', 'experimental'];
-const PROJECT_TYPES: ProjectType[] = ['case-study', 'client', 'personal', 'Academic', 'Hackathon'];
-const DIFFICULTY_LEVELS: DifficultyLevel[] = [1, 2, 3, 4, 5];
+type EditorTab = 'details' | 'media' | 'links' | 'advanced';
+type GalleryItemStatus = 'ready' | 'uploading' | 'error';
+
+interface GalleryItem {
+  id: string;
+  src: string;
+  source: 'url' | 'upload';
+  status: GalleryItemStatus;
+  fileName?: string;
+  error?: string;
+}
+
+const CATEGORY_OPTIONS: Array<{ value: ProjectCategory; label: string }> = [
+  { value: 'web-dev', label: 'Web Development' },
+  { value: 'machine-learning', label: 'Machine Learning' },
+  { value: 'data-analyst', label: 'Data Analysis' },
+];
+
+const TIER_OPTIONS: Array<{ value: ProjectTier; label: string }> = [
+  { value: 'flagship', label: 'Flagship' },
+  { value: 'major', label: 'Major' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'experimental', label: 'Experimental' },
+];
+
+const PROJECT_TYPE_OPTIONS: Array<{ value: ProjectType; label: string }> = [
+  { value: 'case-study', label: 'Case Study' },
+  { value: 'client', label: 'Client Work' },
+  { value: 'personal', label: 'Personal' },
+  { value: 'Academic', label: 'Academic' },
+  { value: 'Hackathon', label: 'Hackathon' },
+];
+
+const DIFFICULTY_OPTIONS: Array<{ value: DifficultyLevel; label: string }> = [
+  { value: 1, label: '1 - Beginner' },
+  { value: 2, label: '2 - Easy' },
+  { value: 3, label: '3 - Medium' },
+  { value: 4, label: '4 - Hard' },
+  { value: 5, label: '5 - Expert' },
+];
+
+const TAB_ITEMS: Array<{ value: EditorTab; label: string; description: string }> = [
+  { value: 'details', label: 'Details', description: 'Core project content' },
+  { value: 'media', label: 'Images & Videos', description: 'Cover, gallery, and videos' },
+  { value: 'links', label: 'Links & Documents', description: 'External and uploaded links' },
+  { value: 'advanced', label: 'Advanced', description: 'Slug, metrics, and dates' },
+];
+
+const ERROR_PRIORITY = [
+  'title',
+  'description',
+  'image',
+  'gallery',
+  'videoInput',
+  'github',
+  'demo',
+  'docs',
+  'slug',
+  'projectId',
+  'impactScore',
+  'difficulty',
+  'createdAt',
+  'completedAt',
+] as const;
+
+const TAB_BY_FIELD: Record<string, EditorTab> = {
+  title: 'details',
+  description: 'details',
+  category: 'details',
+  tier: 'details',
+  projectType: 'details',
+  tags: 'details',
+  image: 'media',
+  gallery: 'media',
+  videoInput: 'media',
+  github: 'links',
+  demo: 'links',
+  docs: 'links',
+  slug: 'advanced',
+  projectId: 'advanced',
+  impactScore: 'advanced',
+  difficulty: 'advanced',
+  createdAt: 'advanced',
+  completedAt: 'advanced',
+};
+
+const isHttpUrl = (value: string) => /^https?:\/\//i.test(value.trim());
+
+const isSafeFileValue = (value: string) => {
+  const trimmed = value.trim();
+  return (
+    trimmed === '' ||
+    isHttpUrl(trimmed) ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('../')
+  );
+};
+
+const getFileNameFromPath = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    if (isHttpUrl(trimmed)) {
+      const parsed = new URL(trimmed);
+      return parsed.pathname.split('/').filter(Boolean).pop() || trimmed;
+    }
+  } catch {
+    return trimmed.split('/').filter(Boolean).pop() || trimmed;
+  }
+  return trimmed.split('/').filter(Boolean).pop() || trimmed;
+};
+
+const resolveOpenableValue = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed || /^javascript:/i.test(trimmed) || /^data:/i.test(trimmed)) return null;
+  if (isHttpUrl(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) return `${window.location.origin}${trimmed}`;
+  if (trimmed.startsWith('./') || trimmed.startsWith('../')) {
+    return new URL(trimmed, `${window.location.origin}/`).toString();
+  }
+  return null;
+};
+
+const buildFormData = (source?: Project): Omit<Project, 'id'> => ({
+  slug: source?.slug || '',
+  title: source?.title || '',
+  description: source?.description || '',
+  category: source?.category || 'web-dev',
+  tags: source?.tags || [],
+  image: source?.image || '',
+  images: source?.images || [],
+  featured: source?.featured || false,
+  links: source?.links || { github: '', demo: '', docs: '' },
+  videos: source?.videos || [],
+  tier: source?.tier || 'standard',
+  impactScore: source?.impactScore || 10,
+  projectType: source?.projectType || 'personal',
+  difficulty: source?.difficulty || 3,
+  isNew: source?.isNew || false,
+  isTrending: source?.isTrending || false,
+  createdAt: source?.createdAt || new Date().toISOString().split('T')[0],
+  completedAt: source?.completedAt || null,
+});
+
+const buildGalleryItems = (images: string[] = []): GalleryItem[] =>
+  images.map((src) => ({
+    id: `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    src,
+    source: 'url',
+    status: 'ready',
+  }));
+
+const buildGalleryDrafts = (items: GalleryItem[]) =>
+  items.reduce<Record<string, string>>((drafts, item, index) => {
+    drafts[item.id] = String(index + 1);
+    return drafts;
+  }, {});
+
+const nextGalleryId = () => `gallery-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export const ProjectForm: React.FC<ProjectFormProps> = ({
   initialData,
@@ -27,758 +183,1565 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
   loading = false,
   mode = 'create',
 }) => {
-  const [formData, setFormData] = useState<Omit<Project, 'id'>>({
-    slug: initialData?.slug || '',
-    title: initialData?.title || '',
-    description: initialData?.description || '',
-    category: initialData?.category || 'web-dev',
-    tags: initialData?.tags || [],
-    image: initialData?.image || '',
-    images: initialData?.images || [],
-    featured: initialData?.featured || false,
-    links: initialData?.links || { github: '', demo: '', docs: '' },
-    videos: initialData?.videos || [],
-    tier: initialData?.tier || 'standard',
-    impactScore: initialData?.impactScore || 10,
-    projectType: initialData?.projectType || 'personal',
-    difficulty: initialData?.difficulty || 3,
-    isNew: initialData?.isNew || false,
-    isTrending: initialData?.isTrending || false,
-    createdAt: initialData?.createdAt || new Date().toISOString().split('T')[0],
-    completedAt: initialData?.completedAt || null,
-  });
+  const initialGalleryItems = buildGalleryItems(initialData?.images || []);
 
-  // Manual project ID for file uploads
+  const formRef = useRef<HTMLFormElement>(null);
+  const coverUploadRef = useRef<HTMLInputElement>(null);
+  const galleryAddRef = useRef<HTMLInputElement>(null);
+  const galleryReplaceRef = useRef<HTMLInputElement>(null);
+  const documentUploadRef = useRef<HTMLInputElement>(null);
+  const galleryReplaceTargetRef = useRef<string | null>(null);
+  const pendingFocusFieldRef = useRef<string | null>(null);
+  const hydrationKeyRef = useRef<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<EditorTab>('details');
+  const [formData, setFormData] = useState<Omit<Project, 'id'>>(buildFormData(initialData));
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(initialGalleryItems);
+  const [galleryDrafts, setGalleryDrafts] = useState<Record<string, string>>(buildGalleryDrafts(initialGalleryItems));
+  const [galleryErrors, setGalleryErrors] = useState<Record<string, string>>({});
+  const [galleryUploadErrors, setGalleryUploadErrors] = useState<Record<string, string>>({});
+  const [coverPreviewError, setCoverPreviewError] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState('');
+  const [docMode, setDocMode] = useState<'url' | 'upload'>(
+    initialData?.links?.docs && !isHttpUrl(initialData.links.docs) ? 'upload' : 'url',
+  );
+  const [docUploadError, setDocUploadError] = useState('');
+  const [docFileLabel, setDocFileLabel] = useState(getFileNameFromPath(initialData?.links?.docs || ''));
   const [manualProjectId, setManualProjectId] = useState(initialData?.id || '');
-
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
   const [tagInput, setTagInput] = useState('');
   const [imageInput, setImageInput] = useState('');
   const [videoInput, setVideoInput] = useState('');
+  const [videoEditingIndex, setVideoEditingIndex] = useState<number | null>(null);
+  const [videoEditingValue, setVideoEditingValue] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  
-  // Upload states
-  const [uploading, setUploading] = useState<Record<string, boolean>>({});
-  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [pendingUploads, setPendingUploads] = useState(0);
+  const [submitError, setSubmitError] = useState('');
+  const [draggedGalleryId, setDraggedGalleryId] = useState<string | null>(null);
+  const [previewBrokenIds, setPreviewBrokenIds] = useState<Record<string, boolean>>({});
 
-  // Generate slug from title
-  const generateSlug = (title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
+  const statusLabel = useMemo(() => {
+    if (saving) return 'Saving...';
+    if (pendingUploads > 0) return `Uploading ${pendingUploads} file${pendingUploads === 1 ? '' : 's'}...`;
+    if (dirty) return 'Unsaved changes';
+    return 'Saved';
+  }, [dirty, pendingUploads, saving]);
+
+  const syncGalleryState = (nextItems: GalleryItem[], markDirty = true) => {
+    setGalleryItems(nextItems);
+    setGalleryDrafts(buildGalleryDrafts(nextItems));
+    setFormData(prev => ({
+      ...prev,
+      images: nextItems.filter(item => item.status === 'ready').map(item => item.src),
+    }));
+    if (markDirty) setDirty(true);
   };
 
-  // Auto-generate slug when title changes
+  const updateGalleryState = (
+    updater: (current: GalleryItem[]) => GalleryItem[],
+    options?: { markDirty?: boolean },
+  ) => {
+    setGalleryItems(current => {
+      const next = updater(current);
+      setGalleryDrafts(buildGalleryDrafts(next));
+      setFormData(prev => ({
+        ...prev,
+        images: next.filter(item => item.status === 'ready').map(item => item.src),
+      }));
+      if (options?.markDirty !== false) setDirty(true);
+      return next;
+    });
+  };
+
   useEffect(() => {
-    if (mode === 'create' && formData.title) {
-      const slug = generateSlug(formData.title);
+    const sourceKey = `${mode}:${initialData?.id || 'new'}`;
+    if (hydrationKeyRef.current === sourceKey) return;
+    hydrationKeyRef.current = sourceKey;
+
+    setFormData(buildFormData(initialData));
+    const nextGallery = buildGalleryItems(initialData?.images || []);
+    setGalleryItems(nextGallery);
+    setGalleryDrafts(buildGalleryDrafts(nextGallery));
+    setGalleryErrors({});
+    setGalleryUploadErrors({});
+    setGalleryUploadErrors({});
+    setPreviewBrokenIds({});
+    setCoverPreviewError(false);
+    setCoverUploadError('');
+    setDocUploadError('');
+    setDocMode(initialData?.links?.docs && !isHttpUrl(initialData.links.docs) ? 'upload' : 'url');
+    setDocFileLabel(getFileNameFromPath(initialData?.links?.docs || ''));
+    setManualProjectId(initialData?.id || '');
+    setSlugTouched(Boolean(initialData?.slug));
+    setTagInput('');
+    setImageInput('');
+    setVideoInput('');
+    setVideoEditingIndex(null);
+    setVideoEditingValue('');
+    setErrors({});
+    setDirty(false);
+    setSaving(false);
+    setPendingUploads(0);
+    setSubmitError('');
+    setActiveTab('details');
+    pendingFocusFieldRef.current = null;
+  }, [initialData?.id, initialData?.slug, mode]);
+
+  useEffect(() => {
+    if (mode === 'create' && formData.title && !slugTouched) {
+      const slug = formData.title
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-');
       setFormData(prev => ({ ...prev, slug }));
     }
-  }, [formData.title, mode]);
+  }, [formData.title, mode, slugTouched]);
 
-  // Upload file utility
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirty && !saving && pendingUploads === 0) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty, pendingUploads, saving]);
+
+  useEffect(() => {
+    const field = pendingFocusFieldRef.current;
+    if (!field) return;
+    const fieldTab = TAB_BY_FIELD[field] || activeTab;
+    if (fieldTab !== activeTab) return;
+    const element = formRef.current?.querySelector<HTMLElement>(`[data-field="${field}"]`);
+    if (element) {
+      element.focus();
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      pendingFocusFieldRef.current = null;
+    }
+  }, [activeTab, errors]);
+
   const uploadFile = async (file: File, fileType: 'image' | 'gallery' | 'documentation') => {
-    const uploadKey = `${fileType}-${Date.now()}`;
-    
+    setPendingUploads(current => current + 1);
     try {
-      setUploading(prev => ({ ...prev, [uploadKey]: true }));
-      setUploadProgress(prev => ({ ...prev, [uploadKey]: 0 }));
-      
       const uploadFormData = new FormData();
       uploadFormData.append('file', file);
       uploadFormData.append('projectId', manualProjectId || 'temp');
       uploadFormData.append('slug', formData.slug || 'new-project');
       uploadFormData.append('fileType', fileType);
-      
+
       const response = await fetch('/api/upload', {
         method: 'POST',
         body: uploadFormData,
       });
-      
+
       if (!response.ok) {
-        throw new Error('Upload failed');
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error || 'Upload failed');
       }
-      
+
       const result = await response.json();
-      setUploadProgress(prev => ({ ...prev, [uploadKey]: 100 }));
-      
-      return result.filePath;
-    } catch (error) {
-      console.error('Upload error:', error);
-      throw error;
+      return result.filePath as string;
     } finally {
-      setUploading(prev => ({ ...prev, [uploadKey]: false }));
-      setTimeout(() => {
-        setUploadProgress(prev => {
-          const newProgress = { ...prev };
-          delete newProgress[uploadKey];
-          return newProgress;
-        });
-      }, 2000);
+      setPendingUploads(current => Math.max(0, current - 1));
     }
   };
 
+  const markDirty = () => setDirty(true);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'number' ? parseFloat(value) : value,
-    }));
-    // Clear error for this field
+
+    if (name === 'slug') setSlugTouched(true);
+    if (name === 'createdAt' || name === 'completedAt') {
+      setFormData(prev => ({ ...prev, [name]: value || null }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: type === 'number' ? (value === '' ? Number.NaN : Number(value)) : value,
+      }));
+    }
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
+
+    markDirty();
   };
 
   const handleCheckChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: checked,
-    }));
+    setFormData(prev => ({ ...prev, [name]: checked }));
+    markDirty();
   };
 
-  const handleLinkChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
+  const handleLinkChange = (field: 'github' | 'demo' | 'docs', value: string) => {
     setFormData(prev => ({
       ...prev,
       links: {
         ...prev.links,
-        [name]: value,
+        [field]: value,
       },
     }));
+    if (field === 'docs') {
+      setDocMode('url');
+      setDocUploadError('');
+    }
+    markDirty();
   };
 
   const addTag = () => {
-    if (tagInput.trim()) {
-      setFormData(prev => ({
-        ...prev,
-        tags: [...new Set([...prev.tags, tagInput.trim()])],
-      }));
-      setTagInput('');
-    }
+    const value = tagInput.trim();
+    if (!value) return;
+    setFormData(prev => ({
+      ...prev,
+      tags: [...new Set([...prev.tags, value])],
+    }));
+    setTagInput('');
+    markDirty();
   };
 
   const removeTag = (tag: string) => {
     setFormData(prev => ({
       ...prev,
-      tags: prev.tags.filter(t => t !== tag),
+      tags: prev.tags.filter(item => item !== tag),
     }));
+    markDirty();
   };
 
-  const addImage = () => {
-    if (imageInput.trim()) {
-      setFormData(prev => ({
-        ...prev,
-        images: [...prev.images || [], imageInput.trim()],
-      }));
-      setImageInput('');
-    }
-  };
-
-  const removeImage = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      images: prev.images?.filter((_, i) => i !== index) || [],
-    }));
-  };
-
-  const addVideo = () => {
-    if (videoInput.trim()) {
-      setFormData(prev => ({
-        ...prev,
-        videos: [...prev.videos || [], videoInput.trim()],
-      }));
-      setVideoInput('');
-    }
-  };
-
-  const removeVideo = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      videos: prev.videos?.filter((_, i) => i !== index) || [],
-    }));
-  };
-
-  const validateForm = (): { valid: boolean; errors: Record<string, string> } => {
-    const newErrors: Record<string, string> = {};
-
-    if (!formData.title.trim()) newErrors.title = 'Title is required';
-    if (!formData.description.trim()) newErrors.description = 'Description is required';
-    if (!formData.image.trim()) newErrors.image = 'Main image is required';
-    if (formData.impactScore < 1 || formData.impactScore > 20) newErrors.impactScore = 'Impact score must be between 1-20';
-    
-    // Validate project ID for new projects
-    if (mode === 'create' && !manualProjectId.trim()) {
-      newErrors.projectId = 'Project ID is required for new projects';
-    }
-
-    setErrors(newErrors);
-    return { valid: Object.keys(newErrors).length === 0, errors: newErrors };
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const { valid, errors: validationErrors } = validateForm();
-    if (!valid) {
-      console.log('❌ Form validation failed:', validationErrors);
+  const addGalleryUrl = () => {
+    const value = imageInput.trim();
+    if (!value) return;
+    if (!isSafeFileValue(value)) {
+      setGalleryErrors(prev => ({ ...prev, gallery: 'Use an http(s) URL or a same-origin path for gallery images.' }));
       return;
     }
 
+    setGalleryErrors(prev => ({ ...prev, gallery: '' }));
+    updateGalleryState(current => [
+      ...current,
+      {
+        id: nextGalleryId(),
+        src: value,
+        source: 'url',
+        status: 'ready',
+        fileName: getFileNameFromPath(value),
+      },
+    ]);
+    setImageInput('');
+  };
+
+  const removeGalleryItem = (itemId: string) => {
+    updateGalleryState(current => current.filter(item => item.id !== itemId));
+    setGalleryErrors(prev => ({ ...prev, gallery: '' }));
+    setGalleryUploadErrors(prev => {
+      const next = { ...prev };
+      delete next[itemId];
+      return next;
+    });
+    setPreviewBrokenIds(prev => {
+      const next = { ...prev };
+      delete next[itemId];
+      return next;
+    });
+  };
+
+  const replaceGalleryItem = async (itemId: string, file: File) => {
+    setGalleryUploadErrors(prev => ({ ...prev, [itemId]: '' }));
     try {
-      // Include manual project ID for new projects
-      const projectData = mode === 'create' && manualProjectId.trim()
-        ? { ...formData, id: manualProjectId }
-        : formData;
-      
-      console.log('📤 Submitting project data, links:', JSON.stringify(projectData.links));
-      await onSubmit(projectData);
+      const filePath = await uploadFile(file, 'gallery');
+      updateGalleryState(current =>
+        current.map(item =>
+          item.id === itemId
+            ? {
+                ...item,
+                src: filePath,
+                source: 'upload',
+                status: 'ready',
+                fileName: file.name,
+                error: undefined,
+              }
+            : item,
+        ),
+      );
+      markDirty();
     } catch (error) {
-      console.error('Form submission error:', error);
+      const message = error instanceof Error ? error.message : 'Failed to replace image';
+      setGalleryUploadErrors(prev => ({ ...prev, [itemId]: message }));
+      updateGalleryState(current =>
+        current.map(item =>
+          item.id === itemId
+            ? {
+                ...item,
+                status: 'error',
+                error: message,
+              }
+            : item,
+        ),
+        { markDirty: false },
+      );
     }
   };
 
-  return (
-    <div className="w-full max-w-4xl mx-auto p-6 bg-white dark:bg-gray-900 rounded-lg shadow-lg">
-      <h2 className="text-3xl font-bold mb-6 text-gray-900 dark:text-white">
-        {mode === 'create' ? 'Create New Project' : 'Edit Project'}
-      </h2>
+  const moveGalleryItem = (itemId: string, direction: -1 | 1) => {
+    updateGalleryState(current => {
+      const index = current.findIndex(item => item.id === itemId);
+      if (index < 0) return current;
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  };
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Info */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Title *
-            </label>
-            <input
-              type="text"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="Project title"
-              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                errors.title ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-              } dark:bg-gray-800 dark:text-white`}
-            />
-            {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title}</p>}
-          </div>
+  const moveImageToRank = (itemId: string, rank: number) => {
+    updateGalleryState(current => {
+      const index = current.findIndex(item => item.id === itemId);
+      if (index < 0) return current;
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {mode === 'create' ? 'Slug (auto-generated)' : 'Project Slug'}
-            </label>
-            <input
-              type="text"
-              name="slug"
-              value={formData.slug}
-              onChange={handleChange}
-              placeholder="project-slug"
-              className={`w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white ${
-                mode === 'create' ? 'bg-gray-100 dark:bg-gray-700 cursor-not-allowed opacity-75' : ''
-              }`}
-              disabled={mode === 'create'}
-            />
-            {mode === 'create' && (
-              <p className="text-xs text-gray-500 mt-1">Automatically generated from title</p>
-            )}
-          </div>
+      const safeRank = Math.trunc(rank);
+      if (Number.isNaN(safeRank) || safeRank < 1 || safeRank > current.length) {
+        return current;
+      }
+
+      const targetIndex = safeRank - 1;
+      if (targetIndex === index) return current;
+
+      const next = [...current];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const commitGalleryRank = (itemId: string) => {
+    const rawValue = galleryDrafts[itemId];
+    const parsed = Number(rawValue);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > galleryItems.length) {
+      setGalleryErrors(prev => ({ ...prev, [itemId]: `Enter a position between 1 and ${galleryItems.length}` }));
+      return;
+    }
+
+    setGalleryErrors(prev => ({ ...prev, [itemId]: '' }));
+    moveImageToRank(itemId, parsed);
+  };
+
+  const addGalleryFiles = async (files: File[]) => {
+    for (const file of files) {
+      const placeholderId = nextGalleryId();
+      updateGalleryState(current => [
+        ...current,
+        {
+          id: placeholderId,
+          src: '',
+          source: 'upload',
+          status: 'uploading',
+          fileName: file.name,
+        },
+      ]);
+
+      try {
+        const filePath = await uploadFile(file, 'gallery');
+        updateGalleryState(current =>
+          current.map(item =>
+            item.id === placeholderId
+              ? {
+                  ...item,
+                  src: filePath,
+                  status: 'ready',
+                  fileName: file.name,
+                  error: undefined,
+                }
+              : item,
+          ),
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : `Failed to upload ${file.name}`;
+        setGalleryUploadErrors(prev => ({ ...prev, [placeholderId]: message }));
+        updateGalleryState(current =>
+          current.map(item =>
+            item.id === placeholderId
+              ? {
+                  ...item,
+                  status: 'error',
+                  error: message,
+                }
+              : item,
+          ),
+          { markDirty: false },
+        );
+      }
+    }
+  };
+
+  const handleCoverUpload = async (file: File) => {
+    setCoverUploadError('');
+    try {
+      const filePath = await uploadFile(file, 'image');
+      setFormData(prev => ({ ...prev, image: filePath }));
+      setCoverPreviewError(false);
+      markDirty();
+    } catch (error) {
+      setCoverUploadError(error instanceof Error ? error.message : 'Failed to upload cover image');
+    }
+  };
+
+  const handleDocumentUpload = async (file: File) => {
+    setDocUploadError('');
+    try {
+      const filePath = await uploadFile(file, 'documentation');
+      setFormData(prev => ({
+        ...prev,
+        links: {
+          ...prev.links,
+          docs: filePath,
+        },
+      }));
+      setDocFileLabel(file.name);
+      setDocMode('upload');
+      markDirty();
+    } catch (error) {
+      setDocUploadError(error instanceof Error ? error.message : 'Failed to upload document');
+    }
+  };
+
+  const validateForm = () => {
+    const nextErrors: Record<string, string> = {};
+
+    if (!formData.title.trim()) nextErrors.title = 'Title is required.';
+    if (!formData.description.trim()) nextErrors.description = 'Description is required.';
+    if (!formData.image.trim()) {
+      nextErrors.image = 'Cover image is required.';
+    } else if (!isSafeFileValue(formData.image)) {
+      nextErrors.image = 'Use an http(s) URL or a same-origin path for the cover image.';
+    }
+
+    if (mode === 'create' && !manualProjectId.trim()) {
+      nextErrors.projectId = 'Project ID is required for new projects.';
+    }
+
+    if (!Number.isFinite(formData.impactScore) || formData.impactScore < 1 || formData.impactScore > 20) {
+      nextErrors.impactScore = 'Impact score must be a number between 1 and 20.';
+    }
+
+    if (!Number.isFinite(formData.difficulty) || formData.difficulty < 1 || formData.difficulty > 5) {
+      nextErrors.difficulty = 'Difficulty must be a number between 1 and 5.';
+    }
+
+    if (formData.links?.github && !isHttpUrl(formData.links.github)) {
+      nextErrors.github = 'GitHub links must use http(s).';
+    }
+
+    if (formData.links?.demo && !isHttpUrl(formData.links.demo)) {
+      nextErrors.demo = 'Demo links must use http(s).';
+    }
+
+    if (formData.links?.docs && !isSafeFileValue(formData.links.docs)) {
+      nextErrors.docs = 'Documentation must be an http(s) URL or a same-origin file path.';
+    }
+
+    if (!isSafeFileValue(formData.image)) {
+      nextErrors.image = 'Use an http(s) URL or a same-origin path for the cover image.';
+    }
+
+    setErrors(nextErrors);
+    return nextErrors;
+  };
+
+  const firstErrorField = useMemo(() => {
+    for (const key of ERROR_PRIORITY) {
+      if (errors[key]) return key;
+    }
+    for (const [key, value] of Object.entries(errors)) {
+      if (value) return key;
+    }
+    return '';
+  }, [errors]);
+
+  useEffect(() => {
+    if (!firstErrorField) return;
+    const fieldTab = TAB_BY_FIELD[firstErrorField] || 'details';
+    if (fieldTab !== activeTab) {
+      setActiveTab(fieldTab);
+      pendingFocusFieldRef.current = firstErrorField;
+      return;
+    }
+
+    const element = formRef.current?.querySelector<HTMLElement>(`[data-field="${firstErrorField}"]`);
+    if (element) {
+      element.focus();
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      pendingFocusFieldRef.current = null;
+    }
+  }, [activeTab, firstErrorField]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitError('');
+
+    if (pendingUploads > 0) {
+      setSubmitError('Please wait for uploads to finish before saving.');
+      return;
+    }
+
+    const nextErrors = validateForm();
+    const firstField = ERROR_PRIORITY.find(key => nextErrors[key]) || Object.keys(nextErrors).find(key => nextErrors[key]) || '';
+
+    if (firstField) {
+      const fieldTab = TAB_BY_FIELD[firstField] || 'details';
+      setActiveTab(fieldTab);
+      pendingFocusFieldRef.current = firstField;
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = mode === 'create' && manualProjectId.trim()
+        ? ({ ...formData, id: manualProjectId.trim() } as Partial<Project>)
+        : formData;
+
+      await onSubmit(payload);
+      setDirty(false);
+      setSubmitError('');
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Failed to save project.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    if ((dirty || pendingUploads > 0 || saving) && !window.confirm('Discard unsaved changes?')) {
+      return;
+    }
+    onCancel();
+  };
+
+  const handleOpenValue = (value?: string) => {
+    if (!value) return;
+    const resolved = resolveOpenableValue(value);
+    if (resolved) window.open(resolved, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleGalleryItemPreview = (value: string) => {
+    const resolved = resolveOpenableValue(value);
+    if (resolved) window.open(resolved, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDocModeSwitch = (nextMode: 'url' | 'upload') => {
+    setDocMode(nextMode);
+    setDocUploadError('');
+    markDirty();
+  };
+
+  const handleVideoAdd = () => {
+    const value = videoInput.trim();
+    if (!value) return;
+    if (!isHttpUrl(value)) {
+      setErrors(prev => ({ ...prev, videoInput: 'Video links must use http(s).' }));
+      return;
+    }
+
+    setErrors(prev => ({ ...prev, videoInput: '' }));
+    setFormData(prev => ({
+      ...prev,
+      videos: [...(prev.videos || []), value],
+    }));
+    setVideoInput('');
+    markDirty();
+  };
+
+  const handleVideoSave = (index: number) => {
+    const value = videoEditingValue.trim();
+    if (!value || !isHttpUrl(value)) {
+      setErrors(prev => ({ ...prev, videoInput: 'Video links must use http(s).' }));
+      return;
+    }
+
+    setErrors(prev => ({ ...prev, videoInput: '' }));
+    setFormData(prev => ({
+      ...prev,
+      videos: prev.videos?.map((video, currentIndex) => (currentIndex === index ? value : video)) || [],
+    }));
+    setVideoEditingIndex(null);
+    setVideoEditingValue('');
+    markDirty();
+  };
+
+  const handleDocClear = () => {
+    setFormData(prev => ({
+      ...prev,
+      links: {
+        ...prev.links,
+        docs: '',
+      },
+    }));
+    setDocMode('url');
+    setDocFileLabel('');
+    setDocUploadError('');
+    markDirty();
+  };
+
+  const sharedStatus = (
+    <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      {saving ? <Loader2 size={16} className="animate-spin" /> : dirty ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+      <span>{statusLabel}</span>
+    </div>
+  );
+
+  const renderActionRow = () => (
+    <div className="sticky bottom-0 z-20 mt-6 border-t border-gray-200 bg-white/95 px-4 py-4 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
+          {sharedStatus}
+          {submitError && <p className="text-sm text-red-600 dark:text-red-400">{submitError}</p>}
         </div>
-
-        {/* Project ID (for new projects only) */}
-        {mode === 'create' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Project ID *
-            </label>
-            <input
-              type="text"
-              value={manualProjectId}
-              onChange={(e) => setManualProjectId(e.target.value)}
-              placeholder="e.g., 11, 12, etc."
-              className={`w-full max-w-xs px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                errors.projectId ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-              } dark:bg-gray-800 dark:text-white`}
-            />
-            {errors.projectId && <p className="text-red-500 text-sm mt-1">{errors.projectId}</p>}
-            <p className="text-xs text-gray-500 mt-1">
-              This ID will be used for organizing uploaded files in folders like "ID.slug/"
-            </p>
-          </div>
-        )}
-
-        {/* Description */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Description *
-          </label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            placeholder="Detailed project description"
-            rows={4}
-            className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-              errors.description ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-            } dark:bg-gray-800 dark:text-white`}
-          />
-          {errors.description && <p className="text-red-500 text-sm mt-1">{errors.description}</p>}
-        </div>
-
-        {/* Category, Tier, Type */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Category
-            </label>
-            <select
-              name="category"
-              value={formData.category}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            >
-              {CATEGORIES.map(cat => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Tier
-            </label>
-            <select
-              name="tier"
-              value={formData.tier}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            >
-              {TIERS.map(tier => (
-                <option key={tier} value={tier}>
-                  {tier}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Project Type
-            </label>
-            <select
-              name="projectType"
-              value={formData.projectType}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            >
-              {PROJECT_TYPES.map(type => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Images & Links */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Main Image URL *
-            </label>
-            <div className="space-y-2">
-              <input
-                type="text"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                placeholder="/Projects/image.webp"
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                  errors.image ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                } dark:bg-gray-800 dark:text-white`}
-              />
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-500">or</span>
-                <label className="cursor-pointer px-3 py-1 bg-green-500 text-white text-sm rounded hover:bg-green-600 transition">
-                  📁 Upload Image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        try {
-                          const filePath = await uploadFile(file, 'image');
-                          setFormData(prev => ({ ...prev, image: filePath }));
-                        } catch (error) {
-                          alert('Failed to upload image');
-                        }
-                      }
-                    }}
-                  />
-                </label>
-                {Object.values(uploading).some(Boolean) && (
-                  <span className="text-xs text-blue-500">Uploading...</span>
-                )}
-              </div>
-            </div>
-            {errors.image && <p className="text-red-500 text-sm mt-1">{errors.image}</p>}
-          </div>
-        </div>
-
-        {/* Links */}
-        <div className="space-y-2">
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Project Links</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input
-              type="url"
-              name="github"
-              placeholder="GitHub URL"
-              value={formData.links?.github || ''}
-              onChange={handleLinkChange}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-            <input
-              type="url"
-              name="demo"
-              placeholder="Demo URL"
-              value={formData.links?.demo || ''}
-              onChange={handleLinkChange}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-            <div className="space-y-2">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  name="docs"
-                  placeholder="Docs URL"
-                  value={formData.links?.docs || ''}
-                  onChange={handleLinkChange}
-                  className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-                />
-                <label className="cursor-pointer px-3 py-2 bg-purple-500 text-white text-sm rounded-lg hover:bg-purple-600 transition whitespace-nowrap flex items-center gap-1">
-                  📄
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx,.txt"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        try {
-                          const filePath = await uploadFile(file, 'documentation');
-                          console.log('📄 Document uploaded, path:', filePath);
-                          setFormData(prev => {
-                            const updated = { ...prev, links: { ...prev.links, docs: filePath } };
-                            console.log('📄 Updated formData.links:', updated.links);
-                            return updated;
-                          });
-                        } catch (error) {
-                          console.error('Document upload failed:', error);
-                          alert('Failed to upload document');
-                        }
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tags */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Tags
-          </label>
-          <div className="flex gap-2 mb-2">
-            <input
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-              placeholder="Add a tag"
-              className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={addTag}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
-            >
-              Add
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {formData.tags.map(tag => (
-              <span
-                key={tag}
-                className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded-full text-sm flex items-center gap-2"
-              >
-                {tag}
-                <button
-                  type="button"
-                  onClick={() => removeTag(tag)}
-                  className="text-blue-700 dark:text-blue-300 hover:text-blue-900 dark:hover:text-blue-100 font-bold"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Gallery Images */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Gallery Images
-          </label>
-          <div className="flex gap-2 mb-2">
-            <input
-              type="text"
-              value={imageInput}
-              onChange={(e) => setImageInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addImage())}
-              placeholder="Image URL"
-              className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={addImage}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
-            >
-              Add URL
-            </button>
-            <label className="cursor-pointer px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition">
-              📁 Upload
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={async (e) => {
-                  const files = Array.from(e.target.files || []);
-                  for (const file of files) {
-                    try {
-                      const filePath = await uploadFile(file, 'gallery');
-                      setFormData(prev => ({
-                        ...prev,
-                        images: [...(prev.images || []), filePath]
-                      }));
-                    } catch (error) {
-                      alert(`Failed to upload ${file.name}`);
-                    }
-                  }
-                }}
-              />
-            </label>
-          </div>
-          
-          {/* Upload Progress Indicators */}
-          {Object.entries(uploadProgress).map(([key, progress]) => (
-            <div key={key} className="mb-2">
-              <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400 mb-1">
-                <span>Uploading...</span>
-                <span>{Math.round(progress)}%</span>
-              </div>
-              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                <div 
-                  className="bg-blue-500 h-2 rounded-full transition-all duration-300" 
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-          ))}
-          <div className="space-y-2 max-h-40 overflow-y-auto">
-            {formData.images?.map((img, idx) => (
-              <div
-                key={idx}
-                className="flex justify-between items-center p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm"
-              >
-                <span className="truncate text-gray-700 dark:text-gray-300">{img}</span>
-                <button
-                  type="button"
-                  onClick={() => removeImage(idx)}
-                  className="text-red-500 hover:text-red-700 font-bold"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Videos */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Video URLs
-          </label>
-          <div className="flex gap-2 mb-2">
-            <input
-              type="url"
-              value={videoInput}
-              onChange={(e) => setVideoInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addVideo())}
-              placeholder="YouTube or video URL"
-              className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={addVideo}
-              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
-            >
-              Add
-            </button>
-          </div>
-          <div className="space-y-2 max-h-40 overflow-y-auto">
-            {formData.videos?.map((video, idx) => (
-              <div
-                key={idx}
-                className="flex justify-between items-center p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm"
-              >
-                <span className="truncate text-gray-700 dark:text-gray-300">{video}</span>
-                <button
-                  type="button"
-                  onClick={() => removeVideo(idx)}
-                  className="text-red-500 hover:text-red-700 font-bold"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Impact Score (1-20)
-            </label>
-            <input
-              type="number"
-              name="impactScore"
-              value={formData.impactScore}
-              onChange={handleChange}
-              min="1"
-              max="20"
-              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${
-                errors.impactScore ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-              } dark:bg-gray-800 dark:text-white`}
-            />
-            {errors.impactScore && <p className="text-red-500 text-sm mt-1">{errors.impactScore}</p>}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Difficulty Level
-            </label>
-            <select
-              name="difficulty"
-              value={formData.difficulty}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            >
-              {DIFFICULTY_LEVELS.map(level => (
-                <option key={level} value={level}>
-                  {level} - {level === 1 ? 'Beginner' : level === 2 ? 'Easy' : level === 3 ? 'Medium' : level === 4 ? 'Hard' : 'Expert'}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Created Date
-            </label>
-            <input
-              type="date"
-              name="createdAt"
-              value={formData.createdAt}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-        </div>
-
-        {/* Completed Date */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Completed Date
-            </label>
-            <input
-              type="date"
-              name="completedAt"
-              value={formData.completedAt || ''}
-              onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-
-          <div></div>
-        </div>
-
-        {/* Status Flags */}
-        <div className="space-y-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-          <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Status Flags</h3>
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                name="featured"
-                checked={formData.featured}
-                onChange={handleCheckChange}
-                className="w-4 h-4 rounded cursor-pointer"
-              />
-              <span className="text-gray-700 dark:text-gray-300">Featured Project</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                name="isNew"
-                checked={formData.isNew}
-                onChange={handleCheckChange}
-                className="w-4 h-4 rounded cursor-pointer"
-              />
-              <span className="text-gray-700 dark:text-gray-300">Mark as New</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                name="isTrending"
-                checked={formData.isTrending}
-                onChange={handleCheckChange}
-                className="w-4 h-4 rounded cursor-pointer"
-              />
-              <span className="text-gray-700 dark:text-gray-300">Mark as Trending</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Submit Buttons */}
-        <div className="flex gap-4 justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
+        <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onCancel}
-            className="px-6 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition"
+            onClick={handleCancel}
+            className="rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
           >
             Cancel
           </button>
           <button
             type="submit"
-            disabled={loading}
-            className="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={saving || pendingUploads > 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
           >
-            {loading ? 'Saving...' : mode === 'create' ? 'Create Project' : 'Update Project'}
+            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            {saving ? 'Saving...' : pendingUploads > 0 ? 'Wait for uploads' : 'Save Project'}
           </button>
         </div>
-      </form>
+      </div>
     </div>
+  );
+
+  return (
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900 md:p-5">
+        <div className="flex flex-col gap-4 border-b border-gray-200 pb-4 dark:border-gray-800 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Project editor</p>
+            <h2 className="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+              {mode === 'create' ? 'Create New Project' : 'Edit Project'}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
+              Update the project details, media, links, and advanced metadata from one compact workspace.
+            </p>
+          </div>
+          <div className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300">
+            {sharedStatus}
+          </div>
+        </div>
+
+        {submitError && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">
+            {submitError}
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {TAB_ITEMS.map(tab => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setActiveTab(tab.value)}
+              className={`rounded-full border px-4 py-2 text-left transition ${activeTab === tab.value ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent text-gray-700 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800'}`}
+            >
+              <div className="text-sm font-medium">{tab.label}</div>
+              <div className="text-xs opacity-70">{tab.description}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 space-y-6">
+          {activeTab === 'details' && (
+            <section className="grid gap-6 rounded-2xl border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-800 dark:bg-gray-800/50 xl:grid-cols-[minmax(0,1fr)_18rem] md:p-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2 md:col-span-2">
+                  <label htmlFor="title" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Title *</label>
+                  <input
+                    id="title"
+                    data-field="title"
+                    type="text"
+                    name="title"
+                    value={formData.title}
+                    onChange={handleChange}
+                    placeholder="Project title"
+                    className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.title ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                  />
+                  {errors.title && <p className="text-sm text-red-600 dark:text-red-400">{errors.title}</p>}
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Description *</label>
+                  <textarea
+                    id="description"
+                    data-field="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    rows={6}
+                    placeholder="Describe the project, context, and outcomes"
+                    className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.description ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                  />
+                  {errors.description ? (
+                    <p className="text-sm text-red-600 dark:text-red-400">{errors.description}</p>
+                  ) : (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Use plain text or markdown-style content for the project detail page.</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="category" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Category</label>
+                  <select
+                    id="category"
+                    data-field="category"
+                    name="category"
+                    value={formData.category}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                  >
+                    {CATEGORY_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="tier" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Tier</label>
+                  <select
+                    id="tier"
+                    data-field="tier"
+                    name="tier"
+                    value={formData.tier}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                  >
+                    {TIER_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <label htmlFor="projectType" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Project type</label>
+                  <select
+                    id="projectType"
+                    data-field="projectType"
+                    name="projectType"
+                    value={formData.projectType}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                  >
+                    {PROJECT_TYPE_OPTIONS.map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-2 md:col-span-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="tag-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Tags</label>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">Press Enter or click Add</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      id="tag-input"
+                      type="text"
+                      value={tagInput}
+                      onChange={e => setTagInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addTag();
+                        }
+                      }}
+                      placeholder="Add a tag"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={addTag}
+                      className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {formData.tags.length === 0 ? (
+                      <p className="text-sm text-gray-500 dark:text-gray-400">No tags added yet.</p>
+                    ) : (
+                      formData.tags.map(tag => (
+                        <span key={tag} className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                          {tag}
+                          <button
+                            type="button"
+                            onClick={() => removeTag(tag)}
+                            className="rounded-full p-1 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-white"
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Status flags</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-300">Keep the high-signal flags in the same tab as the project details.</p>
+                <div className="space-y-3">
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">Featured</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Highlight this project.</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      name="featured"
+                      checked={formData.featured}
+                      onChange={handleCheckChange}
+                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">New</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Mark as recently added.</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      name="isNew"
+                      checked={formData.isNew}
+                      onChange={handleCheckChange}
+                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">Trending</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Surface the project in hot spots.</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      name="isTrending"
+                      checked={formData.isTrending}
+                      onChange={handleCheckChange}
+                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
+                    />
+                  </label>
+                </div>
+              </div>
+            </section>
+          )}
+
+            {activeTab === 'media' && (
+              <section className="space-y-6 rounded-2xl border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-800 dark:bg-gray-800/50 md:p-5">
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+                  <div className="space-y-6">
+                  <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                          <ImageIcon size={13} /> Cover image
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Primary visual</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Keep the cover separate from the gallery and use it as the main project preview.</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenValue(formData.image)}
+                          disabled={!formData.image}
+                          className="rounded-full border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => coverUploadRef.current?.click()}
+                          className="rounded-full bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                        >
+                          {formData.image ? 'Replace' : 'Upload'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-hidden rounded-3xl border border-gray-200 bg-gray-100 shadow-inner dark:border-gray-800 dark:bg-gray-950">
+                      {formData.image && !coverPreviewError ? (
+                        <button type="button" onClick={() => handleOpenValue(formData.image)} className="group block w-full">
+                          <img
+                            src={formData.image}
+                            alt={formData.title || 'Cover preview'}
+                            onError={() => setCoverPreviewError(true)}
+                            className="h-72 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                        </button>
+                      ) : (
+                        <div className="flex h-72 items-center justify-center px-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                          <div className="space-y-3">
+                            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-300">
+                              <ImageIcon size={22} />
+                            </div>
+                            <p>{formData.image ? 'Cover preview unavailable.' : 'Add a cover image to create the main visual.'}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="space-y-2">
+                        <label htmlFor="image" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Cover image URL *</label>
+                        <input
+                          id="image"
+                          data-field="image"
+                          type="text"
+                          name="image"
+                          value={formData.image}
+                          onChange={e => {
+                            setCoverPreviewError(false);
+                            handleChange(e);
+                          }}
+                          placeholder="/Projects/image.webp or https://..."
+                          className={`w-full rounded-2xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.image ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                        />
+                        {errors.image ? <p className="text-sm text-red-600 dark:text-red-400">{errors.image}</p> : <p className="text-xs text-gray-500 dark:text-gray-400">Use an uploaded asset path or a safe http(s) URL.</p>}
+                      </div>
+                      <div className="flex items-end gap-2">
+                        <input
+                          ref={coverUploadRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async e => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            await handleCoverUpload(file);
+                            e.target.value = '';
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => coverUploadRef.current?.click()}
+                          className="rounded-2xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          Upload file
+                        </button>
+                      </div>
+                    </div>
+
+                    {coverUploadError && <p className="text-sm text-red-600 dark:text-red-400">{coverUploadError}</p>}
+                  </div>
+
+                  <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                          <PlayCircle size={13} /> Video links
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Video list</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Add readable video links and manage them independently from images.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={videoInput}
+                        onChange={e => setVideoInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleVideoAdd();
+                          }
+                        }}
+                        placeholder="https://..."
+                        className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVideoAdd}
+                        className="rounded-2xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {errors.videoInput && <p className="text-sm text-red-600 dark:text-red-400">{errors.videoInput}</p>}
+
+                    <div className="space-y-3">
+                      {(!formData.videos || formData.videos.length === 0) && (
+                        <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                          No video links yet.
+                        </div>
+                      )}
+
+                      {formData.videos?.map((video, index) => {
+                        const editing = videoEditingIndex === index;
+                        return (
+                          <div key={`${video}-${index}`} className="rounded-2xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-950">
+                            {editing ? (
+                              <div className="space-y-3">
+                                <input
+                                  type="url"
+                                  value={videoEditingValue}
+                                  onChange={e => setVideoEditingValue(e.target.value)}
+                                  className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVideoSave(index)}
+                                    className="rounded-2xl bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                                  >
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setVideoEditingIndex(null);
+                                      setVideoEditingValue('');
+                                    }}
+                                    className="rounded-2xl border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{video}</p>
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">Video link {index + 1}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setVideoEditingIndex(index);
+                                      setVideoEditingValue(video);
+                                    }}
+                                    className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenValue(video)}
+                                    className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    Open
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFormData(prev => ({
+                                        ...prev,
+                                        videos: prev.videos?.filter((_, currentIndex) => currentIndex !== index) || [],
+                                      }));
+                                      markDirty();
+                                    }}
+                                    className="rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-900/20"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  </div>
+
+                  <div className="space-y-6">
+                  <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                          <GripVertical size={13} /> Gallery
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Gallery order</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">Use the larger space below to manage image order more comfortably.</p>
+                      </div>
+                      <input
+                        ref={galleryAddRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={async e => {
+                          const files = Array.from(e.target.files || []);
+                          if (files.length > 0) {
+                            await addGalleryFiles(files);
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => galleryAddRef.current?.click()}
+                        className="rounded-full border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        Upload images
+                      </button>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={imageInput}
+                        onChange={e => setImageInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addGalleryUrl();
+                          }
+                        }}
+                        placeholder="Paste image URL"
+                        className="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                      />
+                      <button
+                        type="button"
+                        onClick={addGalleryUrl}
+                        className="rounded-2xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    {galleryErrors.gallery && <p className="text-sm text-red-600 dark:text-red-400">{galleryErrors.gallery}</p>}
+
+                    <input
+                      ref={galleryReplaceRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async e => {
+                        const file = e.target.files?.[0];
+                        const targetId = galleryReplaceTargetRef.current;
+                        if (file && targetId) {
+                          await replaceGalleryItem(targetId, file);
+                        }
+                        galleryReplaceTargetRef.current = null;
+                        e.target.value = '';
+                      }}
+                    />
+
+                    {galleryItems.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-10 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                        No gallery images yet. Add URLs or upload files to build the gallery.
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                        {galleryItems.map((item, index) => {
+                          const position = index + 1;
+                          const previewBroken = previewBrokenIds[item.id];
+                          const positionError = galleryErrors[item.id];
+                          const uploadError = galleryUploadErrors[item.id];
+                          const displayFileName = item.fileName || getFileNameFromPath(item.src);
+
+                          return (
+                            <div
+                              key={item.id}
+                              draggable
+                              onDragStart={() => setDraggedGalleryId(item.id)}
+                              onDragOver={event => event.preventDefault()}
+                              onDrop={() => {
+                                if (!draggedGalleryId || draggedGalleryId === item.id) return;
+                                updateGalleryState(current => {
+                                  const fromIndex = current.findIndex(entry => entry.id === draggedGalleryId);
+                                  const toIndex = current.findIndex(entry => entry.id === item.id);
+                                  if (fromIndex < 0 || toIndex < 0) return current;
+                                  const next = [...current];
+                                  const [moved] = next.splice(fromIndex, 1);
+                                  next.splice(toIndex, 0, moved);
+                                  return next;
+                                });
+                                setDraggedGalleryId(null);
+                              }}
+                              className="group space-y-3 rounded-3xl border border-gray-200 bg-gray-50 p-3 transition hover:border-gray-300 hover:shadow-sm dark:border-gray-800 dark:bg-gray-950 dark:hover:border-gray-700"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-white px-2 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:text-gray-200 dark:ring-gray-800">
+                                    {position}
+                                  </span>
+                                  <div className="text-xs text-gray-500 dark:text-gray-400">Gallery image</div>
+                                </div>
+                                <div className="flex items-center gap-2 text-xs">
+                                  {item.status === 'uploading' && <span className="rounded-full bg-gray-200 px-2 py-1 text-gray-700 dark:bg-gray-800 dark:text-gray-300">Uploading</span>}
+                                  {item.status === 'error' && <span className="rounded-full bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-200">Error</span>}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleGalleryItemPreview(item.src)}
+                                className="block w-full overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+                              >
+                                {item.src && !previewBroken && item.status !== 'error' ? (
+                                  <img
+                                    src={item.src}
+                                    alt={`Gallery image ${position}`}
+                                    onError={() => setPreviewBrokenIds(prev => ({ ...prev, [item.id]: true }))}
+                                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                  />
+                                ) : (
+                                  <div className="flex aspect-[4/3] items-center justify-center px-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    <div className="space-y-2">
+                                      <ImageIcon className="mx-auto" size={24} />
+                                      <p>{item.status === 'error' ? 'Upload failed for this image.' : 'Preview unavailable.'}</p>
+                                    </div>
+                                  </div>
+                                )}
+                              </button>
+
+                              <div className="space-y-1.5">
+                                <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{displayFileName || 'Gallery image'}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">Use the buttons below to reorder or replace this image.</p>
+                                {item.status === 'error' && (item.error || uploadError) && <p className="text-xs text-red-600 dark:text-red-400">{item.error || uploadError}</p>}
+                                {positionError && <p className="text-xs text-red-600 dark:text-red-400">{positionError}</p>}
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => moveGalleryItem(item.id, -1)}
+                                    disabled={position === 1}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    <ArrowLeft size={14} /> Earlier
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => moveGalleryItem(item.id, 1)}
+                                    disabled={position === galleryItems.length}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    Later <ArrowRight size={14} />
+                                  </button>
+                                </div>
+
+                                <label className="flex items-center gap-2 rounded-2xl border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900">
+                                  <span className="whitespace-nowrap text-gray-500 dark:text-gray-400">Move to</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={galleryItems.length}
+                                    value={galleryDrafts[item.id] || String(position)}
+                                    onChange={e => {
+                                      setGalleryDrafts(prev => ({ ...prev, [item.id]: e.target.value }));
+                                      setGalleryErrors(prev => ({ ...prev, [item.id]: '' }));
+                                    }}
+                                    onBlur={() => commitGalleryRank(item.id)}
+                                    onKeyDown={e => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        commitGalleryRank(item.id);
+                                      }
+                                    }}
+                                    className="w-20 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                                  />
+                                  <span className="text-xs text-gray-500 dark:text-gray-400">of {galleryItems.length}</span>
+                                </label>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGalleryItemPreview(item.src)}
+                                    disabled={!item.src}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    <ExternalLink size={14} /> Preview
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      galleryReplaceTargetRef.current = item.id;
+                                      galleryReplaceRef.current?.click();
+                                    }}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    <Upload size={14} /> Replace
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setFormData(prev => ({ ...prev, image: item.src }))}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-900"
+                                  >
+                                    <ImageIcon size={14} /> Use as cover
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeGalleryItem(item.id)}
+                                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-900/20"
+                                  >
+                                    <Trash2 size={14} /> Remove
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {activeTab === 'links' && (
+              <section className="space-y-6 rounded-2xl border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-800 dark:bg-gray-800/50 md:p-5">
+                <div className="grid gap-4 xl:grid-cols-3">
+                  {[
+                    { key: 'github' as const, label: 'GitHub repository', description: 'Use an http(s) repository URL.' },
+                    { key: 'demo' as const, label: 'Live demo', description: 'Link to the hosted experience.' },
+                  ].map(item => (
+                    <div key={item.key} className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+                      <div>
+                        <h3 className="text-base font-semibold text-gray-900 dark:text-white">{item.label}</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{item.description}</p>
+                      </div>
+                      <label htmlFor={item.key} className="block text-sm font-medium text-gray-700 dark:text-gray-300">URL</label>
+                      <input
+                        id={item.key}
+                        data-field={item.key}
+                        type="url"
+                        value={formData.links?.[item.key] || ''}
+                        onChange={e => handleLinkChange(item.key, e.target.value)}
+                        placeholder="https://..."
+                        className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors[item.key] ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                      />
+                      {errors[item.key] ? <p className="text-sm text-red-600 dark:text-red-400">{errors[item.key]}</p> : <p className="text-xs text-gray-500 dark:text-gray-400">Optional. Leave blank if unavailable.</p>}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenValue(formData.links?.[item.key])}
+                          disabled={!formData.links?.[item.key]}
+                          className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          <ExternalLink size={14} className="inline-block" /> Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleLinkChange(item.key, '')}
+                          className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 xl:col-span-1">
+                    <div>
+                      <h3 className="text-base font-semibold text-gray-900 dark:text-white">Documentation</h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">Choose either a URL or an uploaded file.</p>
+                    </div>
+
+                    <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1 dark:border-gray-800 dark:bg-gray-950">
+                      <button
+                        type="button"
+                        onClick={() => handleDocModeSwitch('url')}
+                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${docMode === 'url' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}
+                      >
+                        URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDocModeSwitch('upload')}
+                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${docMode === 'upload' ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}
+                      >
+                        Upload
+                      </button>
+                    </div>
+
+                    {docMode === 'url' ? (
+                      <div className="space-y-2">
+                        <label htmlFor="docs" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Documentation URL</label>
+                        <input
+                          id="docs"
+                          data-field="docs"
+                          type="text"
+                          value={formData.links?.docs || ''}
+                          onChange={e => handleLinkChange('docs', e.target.value)}
+                          placeholder="https://... or /assets/file.pdf"
+                          className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.docs ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                        />
+                        {errors.docs ? <p className="text-sm text-red-600 dark:text-red-400">{errors.docs}</p> : <p className="text-xs text-gray-500 dark:text-gray-400">Safe http(s) URLs and same-origin paths are allowed.</p>}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <input
+                          ref={documentUploadRef}
+                          type="file"
+                          accept=".pdf,.doc,.docx,.txt"
+                          className="hidden"
+                          onChange={async e => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              await handleDocumentUpload(file);
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => documentUploadRef.current?.click()}
+                          className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                        >
+                          Upload document
+                        </button>
+                        <div className="space-y-2 rounded-xl border border-dashed border-gray-300 px-4 py-3 text-sm dark:border-gray-700">
+                          <p className="text-gray-500 dark:text-gray-400">Current file</p>
+                          <p className="font-medium text-gray-900 dark:text-white">{docFileLabel || 'No document uploaded yet.'}</p>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenValue(formData.links?.docs)}
+                              disabled={!formData.links?.docs}
+                              className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                              <ExternalLink size={14} className="inline-block" /> Open document
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDocClear}
+                              className="rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+                        {docUploadError && <p className="text-sm text-red-600 dark:text-red-400">{docUploadError}</p>}
+                        {errors.docs && <p className="text-sm text-red-600 dark:text-red-400">{errors.docs}</p>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {activeTab === 'advanced' && (
+              <section className="space-y-6 rounded-2xl border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-800 dark:bg-gray-800/50 md:p-5">
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="space-y-2">
+                    <label htmlFor="slug" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Slug</label>
+                    <input
+                      id="slug"
+                      data-field="slug"
+                      type="text"
+                      name="slug"
+                      value={formData.slug}
+                      onChange={e => {
+                        setSlugTouched(true);
+                        handleChange(e);
+                      }}
+                      placeholder="project-slug"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                    />
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Auto-generated from the title until you edit it manually.</p>
+                  </div>
+
+                  {mode === 'create' && (
+                    <div className="space-y-2">
+                      <label htmlFor="projectId" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Manual project ID *</label>
+                      <input
+                        id="projectId"
+                        data-field="projectId"
+                        type="text"
+                        value={manualProjectId}
+                        onChange={e => {
+                          setManualProjectId(e.target.value);
+                          markDirty();
+                        }}
+                        placeholder="e.g. 11"
+                        className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.projectId ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                      />
+                      {errors.projectId && <p className="text-sm text-red-600 dark:text-red-400">{errors.projectId}</p>}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label htmlFor="impactScore" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Impact score</label>
+                    <input
+                      id="impactScore"
+                      data-field="impactScore"
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={Number.isNaN(formData.impactScore) ? '' : formData.impactScore}
+                      onChange={handleChange}
+                      name="impactScore"
+                      className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.impactScore ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                    />
+                    {errors.impactScore ? <p className="text-sm text-red-600 dark:text-red-400">{errors.impactScore}</p> : <p className="text-xs text-gray-500 dark:text-gray-400">Allowed range: 1 to 20.</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="difficulty" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Difficulty</label>
+                    <select
+                      id="difficulty"
+                      data-field="difficulty"
+                      name="difficulty"
+                      value={Number.isNaN(formData.difficulty) ? '' : formData.difficulty}
+                      onChange={handleChange}
+                      className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:focus:ring-white/20 ${errors.difficulty ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'} bg-white dark:bg-gray-900 dark:text-white`}
+                    >
+                      {DIFFICULTY_OPTIONS.map(option => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                    {errors.difficulty && <p className="text-sm text-red-600 dark:text-red-400">{errors.difficulty}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="createdAt" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Created date</label>
+                    <input
+                      id="createdAt"
+                      data-field="createdAt"
+                      type="date"
+                      name="createdAt"
+                      value={formData.createdAt || ''}
+                      onChange={handleChange}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label htmlFor="completedAt" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Completed date</label>
+                    <input
+                      id="completedAt"
+                      data-field="completedAt"
+                      type="date"
+                      name="completedAt"
+                      value={formData.completedAt || ''}
+                      onChange={handleChange}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
+        </div>
+
+        {renderActionRow()}
+      </div>
+    </form>
   );
 };
 

@@ -3,7 +3,7 @@
  * Complete management interface with Projects & Blogs CRUD
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Project } from '../../../lib/types/Project_Section';
 import { BlogPost } from '../../../lib/data/blogs';
 import {
@@ -20,9 +20,11 @@ import {
 } from '../../../lib/api/blogsAPI';
 import ProjectForm from './ProjectForm';
 import BlogForm from './BlogForm';
-import { AlertCircle, Plus, Edit, Trash2, ChevronDown, ChevronUp, X, FileText, FolderKanban } from 'lucide-react';
+import { AlertCircle, Plus, Trash2, X, FileText, FolderKanban, Search, ArrowUpDown, MoreHorizontal, PencilLine, LogOut, Star } from 'lucide-react';
 
 type Tab = 'projects' | 'blogs';
+
+const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
 interface AdminState {
   tab: Tab;
@@ -40,7 +42,13 @@ interface AdminState {
   expandedId: string | null;
 }
 
-const AdminDashboard: React.FC = () => {
+interface AdminDashboardProps {
+  onLogout?: () => void;
+}
+
+const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
+  const jsonFileInputRef = useRef<HTMLInputElement>(null);
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [state, setState] = useState<AdminState>({
     tab: 'projects',
     projects: [],
@@ -73,6 +81,8 @@ const AdminDashboard: React.FC = () => {
     }
   }, [state.success]);
 
+  const [importingJson, setImportingJson] = useState(false);
+
   /* ── Projects ── */
 
   const loadProjects = async () => {
@@ -91,6 +101,23 @@ const AdminDashboard: React.FC = () => {
 
   const handleEditClick = (project: Project) => {
     setState(prev => ({ ...prev, formMode: 'edit', selectedProject: project, selectedBlog: null }));
+  };
+
+  const handleToggleFeatured = async (project: Project) => {
+    setState(prev => ({ ...prev, loading: true, error: null }));
+    try {
+      await updateProject(project.id, { featured: !project.featured });
+      setState(prev => ({
+        ...prev,
+        success: `${project.title} ${project.featured ? 'removed from' : 'marked as'} featured successfully!`,
+      }));
+      await loadProjects();
+    } catch (err) {
+      console.error('Toggle featured error:', err);
+      setState(prev => ({ ...prev, error: 'Failed to update featured status' }));
+    } finally {
+      setState(prev => ({ ...prev, loading: false }));
+    }
   };
 
   const handleFormCancel = () => {
@@ -115,6 +142,57 @@ const AdminDashboard: React.FC = () => {
 
   const handleEditBlogClick = (blog: BlogPost) => {
     setState(prev => ({ ...prev, formMode: 'edit', selectedBlog: blog, selectedProject: null }));
+  };
+
+  const handleJsonImportClick = () => {
+    jsonFileInputRef.current?.click();
+  };
+
+  const handleJsonImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportingJson(true);
+    setState(prev => ({ ...prev, error: null }));
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('target', state.tab);
+
+      const response = await fetch(`${API_BASE_URL}/import/json`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error || 'Failed to import JSON');
+      }
+
+      const result = await response.json();
+      setState(prev => ({
+        ...prev,
+        success: `Imported ${result.importedCount} ${result.target} from JSON successfully!`,
+      }));
+
+      if (state.tab === 'projects') {
+        await loadProjects();
+      } else {
+        await loadBlogs();
+      }
+    } catch (err) {
+      console.error('JSON import error:', err);
+      setState(prev => ({
+        ...prev,
+        error: err instanceof Error ? err.message : 'Failed to import JSON',
+      }));
+    } finally {
+      setImportingJson(false);
+      if (jsonFileInputRef.current) {
+        jsonFileInputRef.current.value = '';
+      }
+    }
   };
 
   /* ── Form Submit ── */
@@ -209,6 +287,14 @@ const AdminDashboard: React.FC = () => {
     })
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+  const closeAllMenus = () => setActiveMenuId(null);
+
+  const formatDate = (value?: string | null) => {
+    if (!value) return '—';
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
+  };
+
   /* ── Render form if in form mode ── */
   if (state.formMode !== 'hidden') {
     return (
@@ -266,232 +352,272 @@ const AdminDashboard: React.FC = () => {
 
   /* ── Dashboard ── */
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
-
-        {/* Tabs */}
-        <div className="flex gap-1 mb-8 bg-white dark:bg-gray-800 rounded-lg shadow-md p-1 w-fit">
-          <button
-            onClick={() => setState(prev => ({ ...prev, tab: 'projects', searchQuery: '', expandedId: null }))}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-md text-sm font-medium transition ${
-              state.tab === 'projects'
-                ? 'bg-blue-500 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            <FolderKanban size={16} />
-            Projects
-          </button>
-          <button
-            onClick={() => setState(prev => ({ ...prev, tab: 'blogs', searchQuery: '', expandedId: null }))}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-md text-sm font-medium transition ${
-              state.tab === 'blogs'
-                ? 'bg-blue-500 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-            }`}
-          >
-            <FileText size={16} />
-            Blogs
-          </button>
-        </div>
-
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
-              {state.tab === 'projects' ? 'Project Admin' : 'Blog Admin'}
-            </h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">
-              {state.tab === 'projects' ? 'Manage your portfolio projects' : 'Manage your blog posts'}
-            </p>
-          </div>
-          <button
-            onClick={state.tab === 'projects' ? handleCreateClick : handleCreateBlogClick}
-            className="flex items-center gap-2 px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition font-medium"
-          >
-            <Plus size={20} />
-            Create {state.tab === 'projects' ? 'Project' : 'Blog Post'}
-          </button>
-        </div>
-
-        {/* Alerts */}
-        {state.error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-3">
-            <AlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={20} />
-            <div>
-              <p className="font-semibold text-red-800 dark:text-red-200">Error</p>
-              <p className="text-red-700 dark:text-red-300 text-sm">{state.error}</p>
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100" onClick={closeAllMenus}>
+      <div className="mx-auto flex min-h-screen max-w-[1800px] flex-col lg:flex-row">
+        <aside className="border-b border-gray-200 bg-white/95 px-3 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:flex-col lg:border-b-0 lg:border-r">
+          <div className="flex items-center gap-3 pb-4">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-900 text-white dark:bg-white dark:text-gray-900">
+              {state.tab === 'projects' ? <FolderKanban size={20} /> : <FileText size={20} />}
             </div>
-            <button onClick={() => setState(prev => ({ ...prev, error: null }))} className="ml-auto text-red-500 hover:text-red-700"><X size={18} /></button>
-          </div>
-        )}
-        {state.success && (
-          <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg flex items-start gap-3">
-            <AlertCircle className="text-green-500 flex-shrink-0 mt-0.5" size={20} />
             <div>
-              <p className="font-semibold text-green-800 dark:text-green-200">Success</p>
-              <p className="text-green-700 dark:text-green-300 text-sm">{state.success}</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Admin</p>
+              <h1 className="text-base font-semibold leading-tight">
+                {state.tab === 'projects' ? 'Projects' : 'Blog Posts'}
+              </h1>
             </div>
           </div>
-        )}
 
-        {/* Controls */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-4 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input
-              type="text"
-              placeholder={`Search ${state.tab === 'projects' ? 'projects' : 'blog posts'}...`}
-              value={state.searchQuery}
-              onChange={(e) => setState(prev => ({ ...prev, searchQuery: e.target.value }))}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-700 dark:text-white"
-            />
-            {state.tab === 'projects' && (
-              <select
-                value={state.filterCategory}
-                onChange={(e) => setState(prev => ({ ...prev, filterCategory: e.target.value }))}
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none dark:bg-gray-700 dark:text-white"
-              >
-                <option value="all">All Categories</option>
-                <option value="web-dev">Web Development</option>
-                <option value="machine-learning">Machine Learning</option>
-                <option value="data-analyst">Data Analysis</option>
-              </select>
+          <div className="space-y-2">
+            <button
+              onClick={() => setState(prev => ({ ...prev, tab: 'projects', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'projects' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
+            >
+              <span className="flex items-center gap-2"><FolderKanban size={16} /> Projects</span>
+              <span className="text-xs opacity-70">{state.projects.length}</span>
+            </button>
+            <button
+              onClick={() => setState(prev => ({ ...prev, tab: 'blogs', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'blogs' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
+            >
+              <span className="flex items-center gap-2"><FileText size={16} /> Blog Posts</span>
+              <span className="text-xs opacity-70">{state.blogs.length}</span>
+            </button>
+          </div>
+
+          <div className="mt-5 space-y-2">
+            <button
+              onClick={state.tab === 'projects' ? handleCreateClick : handleCreateBlogClick}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+            >
+              <Plus size={18} /> Create {state.tab === 'projects' ? 'Project' : 'Blog'}
+            </button>
+            <input ref={jsonFileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleJsonImport} />
+            <button
+              onClick={handleJsonImportClick}
+              disabled={importingJson}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+            >
+              {importingJson ? 'Importing...' : 'Import JSON'}
+            </button>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
+            <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-white">
+              <ArrowUpDown size={16} /> Workspace
+            </div>
+            <p className="mt-2">Search, filter, sort, create, edit, import, and delete content from one place.</p>
+          </div>
+
+          <div className="mt-5 lg:mt-auto lg:pt-4">
+            <button
+              onClick={onLogout}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 transition hover:bg-red-100 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200 dark:hover:bg-red-900/30"
+            >
+              <LogOut size={16} /> Logout
+            </button>
+          </div>
+        </aside>
+
+        <main className="flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-6">
+          <div className="mx-auto max-w-[1400px] space-y-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Content management</p>
+                <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
+                  {state.tab === 'projects' ? 'Project library' : 'Blog library'}
+                </h2>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  {state.tab === 'projects' ? 'Manage projects, gallery order, links, and metadata.' : 'Manage posts, cover images, tags, and editorial content.'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
+                  {state.tab === 'projects' ? filteredProjects.length : filteredBlogs.length} items
+                </div>
+                {state.error && (
+                  <button onClick={() => setState(prev => ({ ...prev, error: null }))} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">
+                    Error: {state.error}
+                  </button>
+                )}
+                {state.success && (
+                  <button onClick={() => setState(prev => ({ ...prev, success: null }))} className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-900/20 dark:text-green-200">
+                    {state.success}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
+                <label className="flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-2 dark:border-gray-800 lg:col-span-2">
+                  <Search size={16} className="text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder={`Search ${state.tab === 'projects' ? 'projects' : 'blog posts'}...`}
+                    value={state.searchQuery}
+                    onChange={(e) => setState(prev => ({ ...prev, searchQuery: e.target.value }))}
+                    className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
+                  />
+                </label>
+                {state.tab === 'projects' ? (
+                  <select
+                    value={state.filterCategory}
+                    onChange={(e) => setState(prev => ({ ...prev, filterCategory: e.target.value }))}
+                    className="rounded-xl border border-gray-200 bg-transparent px-3 py-2 text-sm outline-none dark:border-gray-800"
+                  >
+                    <option value="all">All Categories</option>
+                    <option value="web-dev">Web Development</option>
+                    <option value="machine-learning">Machine Learning</option>
+                    <option value="data-analyst">Data Analysis</option>
+                  </select>
+                ) : (
+                  <div className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-500 dark:border-gray-800">Blog filters are search-based</div>
+                )}
+                <select
+                  value={state.sortBy}
+                  onChange={(e) => setState(prev => ({ ...prev, sortBy: e.target.value as AdminState['sortBy'] }))}
+                  className="rounded-xl border border-gray-200 bg-transparent px-3 py-2 text-sm outline-none dark:border-gray-800"
+                >
+                  <option value="date">Newest first</option>
+                  <option value="title">Title A-Z</option>
+                  <option value="impact">Impact high</option>
+                </select>
+              </div>
+            </section>
+
+            {state.loading ? (
+              <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white py-20 dark:border-gray-800 dark:bg-gray-900">
+                <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-gray-900 dark:border-white" />
+              </div>
+            ) : state.tab === 'projects' ? (
+              <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                    <thead className="bg-gray-50 dark:bg-gray-950/70">
+                      <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                        <th className="px-4 py-3">Project</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3">Tier</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Featured</th>
+                        <th className="px-4 py-3">Impact</th>
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                      {filteredProjects.map(project => (
+                        <tr key={project.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-3">
+                              <img src={project.image} alt={project.title} className="h-12 w-12 rounded-lg object-cover ring-1 ring-gray-200 dark:ring-gray-800" />
+                              <div>
+                                <div className="font-medium text-gray-900 dark:text-white">{project.title}</div>
+                                <div className="mt-1 flex flex-wrap gap-1 text-xs text-gray-500 dark:text-gray-400">
+                                  {project.featured && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">Featured</span>}
+                                  {project.isNew && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">New</span>}
+                                  {project.isTrending && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">Trending</span>}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.category}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.tier}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.projectType}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFeatured(project)}
+                              className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium transition ${project.featured ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+                            >
+                              <Star size={12} className={project.featured ? 'fill-current' : ''} />
+                              {project.featured ? 'Featured' : 'Not featured'}
+                            </button>
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.impactScore}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{formatDate(project.createdAt)}</td>
+                          <td className="px-4 py-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button onClick={() => handleEditClick(project)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">Quick edit</button>
+                              <details className="relative inline-block text-left">
+                                <summary className="list-none rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">
+                                  <span className="flex items-center gap-2"><MoreHorizontal size={16} /> More</span>
+                                </summary>
+                                <div className="absolute right-0 z-20 mt-2 w-40 rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-800 dark:bg-gray-950">
+                                  <button onClick={(event) => { event.preventDefault(); setActiveMenuId(null); handleEditClick(project); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-900/50">
+                                    <PencilLine size={16} /> Quick edit
+                                  </button>
+                                  <button onClick={(event) => { event.preventDefault(); setActiveMenuId(null); handleToggleFeatured(project); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-900/50">
+                                    <Star size={16} className={project.featured ? 'fill-current' : ''} /> {project.featured ? 'Unfeature' : 'Feature'}
+                                  </button>
+                                  <button onClick={(event) => { event.preventDefault(); setActiveMenuId(null); handleDelete(project.id); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
+                                    <Trash2 size={16} /> Delete
+                                  </button>
+                                </div>
+                              </details>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ) : (
+              <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                    <thead className="bg-gray-50 dark:bg-gray-950/70">
+                      <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                        <th className="px-4 py-3">Post</th>
+                        <th className="px-4 py-3">Read Time</th>
+                        <th className="px-4 py-3">Featured</th>
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                      {filteredBlogs.map(blog => (
+                        <tr key={blog.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-3">
+                              <img src={blog.image} alt={blog.title} className="h-12 w-12 rounded-lg object-cover ring-1 ring-gray-200 dark:ring-gray-800" />
+                              <div>
+                                <div className="font-medium text-gray-900 dark:text-white">{blog.title}</div>
+                                <div className="mt-1 flex flex-wrap gap-1 text-xs text-gray-500 dark:text-gray-400">
+                                  {blog.tags.slice(0, 3).map(tag => (<span key={tag} className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">{tag}</span>))}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{blog.readTime}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{blog.featured ? 'Yes' : 'No'}</td>
+                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{formatDate(blog.date)}</td>
+                          <td className="px-4 py-4 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button onClick={() => handleEditBlogClick(blog)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">Quick edit</button>
+                              <details className="relative inline-block text-left">
+                                <summary className="list-none rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">
+                                  <span className="flex items-center gap-2"><MoreHorizontal size={16} /> More</span>
+                                </summary>
+                                <div className="absolute right-0 z-20 mt-2 w-40 rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-800 dark:bg-gray-950">
+                                  <button onClick={(event) => { event.preventDefault(); setActiveMenuId(null); handleDelete(blog.id); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
+                                    <Trash2 size={16} /> Delete
+                                  </button>
+                                </div>
+                              </details>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
-            <div className="text-sm text-gray-600 dark:text-gray-400 flex items-center">
-              {state.tab === 'projects' ? filteredProjects.length : filteredBlogs.length} {state.tab === 'projects' ? 'project' : 'post'}{state.tab === 'projects' ? (filteredProjects.length !== 1 ? 's' : '') : (filteredBlogs.length !== 1 ? 's' : '')}
-            </div>
           </div>
-        </div>
-
-        {/* Loading */}
-        {state.loading && (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" />
-          </div>
-        )}
-
-        {/* ── Projects List ── */}
-        {!state.loading && state.tab === 'projects' && (
-          filteredProjects.length === 0 ? (
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8 text-center">
-              <p className="text-gray-600 dark:text-gray-400 mb-4">No projects found</p>
-              {state.filterCategory !== 'all' || state.searchQuery ? (
-                <button onClick={() => setState(prev => ({ ...prev, filterCategory: 'all', searchQuery: '' }))} className="text-blue-500 hover:text-blue-600">Clear filters</button>
-              ) : (
-                <button onClick={handleCreateClick} className="text-blue-500 hover:text-blue-600">Create your first project</button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {filteredProjects.map(project => (
-                <div key={project.id} className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden hover:shadow-lg transition">
-                  <button
-                    onClick={() => setState(prev => ({ ...prev, expandedId: prev.expandedId === project.id ? null : project.id }))}
-                    className="w-full p-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
-                  >
-                    <div className="flex items-center gap-4 flex-1 text-left">
-                      <img src={project.image} alt={project.title} className="w-12 h-12 rounded object-cover" />
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-gray-900 dark:text-white">{project.title}</h3>
-                        <div className="flex gap-2 mt-1">
-                          <span className="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded">{project.category}</span>
-                          <span className="text-xs px-2 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 rounded">{project.tier}</span>
-                          {project.featured && <span className="text-xs px-2 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded">Featured</span>}
-                          {project.isNew && <span className="text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded">New</span>}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Impact: {project.impactScore}</span>
-                      {state.expandedId === project.id ? <ChevronUp size={20} className="text-gray-600 dark:text-gray-400" /> : <ChevronDown size={20} className="text-gray-600 dark:text-gray-400" />}
-                    </div>
-                  </button>
-                  {state.expandedId === project.id && (
-                    <div className="border-t border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-700/30">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                        <div>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">Description</p>
-                          <p className="text-sm text-gray-900 dark:text-white line-clamp-2">{project.description}</p>
-                        </div>
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-sm"><span className="text-gray-600 dark:text-gray-400">Difficulty:</span><span className="font-medium text-gray-900 dark:text-white">{project.difficulty}/5</span></div>
-                          <div className="flex justify-between text-sm"><span className="text-gray-600 dark:text-gray-400">Type:</span><span className="font-medium text-gray-900 dark:text-white">{project.projectType}</span></div>
-                          <div className="flex justify-between text-sm"><span className="text-gray-600 dark:text-gray-400">Created:</span><span className="font-medium text-gray-900 dark:text-white">{new Date(project.createdAt || '').toLocaleDateString()}</span></div>
-                        </div>
-                      </div>
-                      {project.tags.length > 0 && (
-                        <div className="mb-4">
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Tags</p>
-                          <div className="flex flex-wrap gap-2">{project.tags.map(tag => (<span key={tag} className="text-xs px-2 py-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded">{tag}</span>))}</div>
-                        </div>
-                      )}
-                      <div className="flex gap-2 justify-end">
-                        <button onClick={() => handleEditClick(project)} className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"><Edit size={16} /> Edit</button>
-                        <button onClick={() => handleDelete(project.id)} className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"><Trash2 size={16} /> Delete</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        )}
-
-        {/* ── Blogs List ── */}
-        {!state.loading && state.tab === 'blogs' && (
-          filteredBlogs.length === 0 ? (
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-8 text-center">
-              <p className="text-gray-600 dark:text-gray-400 mb-4">No blog posts found</p>
-              {state.searchQuery ? (
-                <button onClick={() => setState(prev => ({ ...prev, searchQuery: '' }))} className="text-blue-500 hover:text-blue-600">Clear search</button>
-              ) : (
-                <button onClick={handleCreateBlogClick} className="text-blue-500 hover:text-blue-600">Create your first blog post</button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {filteredBlogs.map(blog => (
-                <div key={blog.id} className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden hover:shadow-lg transition">
-                  <button
-                    onClick={() => setState(prev => ({ ...prev, expandedId: prev.expandedId === blog.id ? null : blog.id }))}
-                    className="w-full p-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
-                  >
-                    <div className="flex items-center gap-4 flex-1 text-left">
-                      <img src={blog.image} alt={blog.title} className="w-12 h-12 rounded object-cover" />
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-gray-900 dark:text-white">{blog.title}</h3>
-                        <div className="flex gap-2 mt-1">
-                          <span className="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">{blog.readTime}</span>
-                          <span className="text-xs px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">{new Date(blog.date).toLocaleDateString()}</span>
-                          {blog.featured && <span className="text-xs px-2 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded">Featured</span>}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {state.expandedId === blog.id ? <ChevronUp size={20} className="text-gray-600 dark:text-gray-400" /> : <ChevronDown size={20} className="text-gray-600 dark:text-gray-400" />}
-                    </div>
-                  </button>
-                  {state.expandedId === blog.id && (
-                    <div className="border-t border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-700/30">
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Excerpt</p>
-                      <p className="text-sm text-gray-900 dark:text-white line-clamp-2 mb-4">{blog.excerpt}</p>
-                      {blog.tags.length > 0 && (
-                        <div className="mb-4">
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Tags</p>
-                          <div className="flex flex-wrap gap-2">{blog.tags.map(tag => (<span key={tag} className="text-xs px-2 py-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded">{tag}</span>))}</div>
-                        </div>
-                      )}
-                      <div className="flex gap-2 justify-end">
-                        <button onClick={() => handleEditBlogClick(blog)} className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"><Edit size={16} /> Edit</button>
-                        <button onClick={() => handleDelete(blog.id)} className="flex items-center gap-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition"><Trash2 size={16} /> Delete</button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )
-        )}
+        </main>
       </div>
     </div>
   );

@@ -6,7 +6,8 @@
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { json, error } from '../middleware/cors.js';
-import { createProjectDirectories, saveUploadedFile, ensureDir } from '../utils/fileHelpers.js';
+import { createProjectDirectories, saveUploadedFile, saveUploadedImage, convertImageToWebp, ensureDir } from '../utils/fileHelpers.js';
+import { readProjects, readBlogs, writeProjects, writeBlogs } from '../utils/store.js';
 
 const __dirname = join(fileURLToPath(import.meta.url), '..', '..', '..');
 
@@ -27,7 +28,10 @@ async function handleProjectUpload(req) {
   createProjectDirectories(projectId, slug);
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const savedPath = saveUploadedFile(buffer, file.name, projectId, slug, fileType);
+  const isImageUpload = fileType === 'image' || fileType === 'gallery' || file.type?.startsWith('image/');
+  const savedPath = isImageUpload
+    ? await saveUploadedImage(buffer, file.name, projectId, slug, fileType)
+    : saveUploadedFile(buffer, file.name, projectId, slug, fileType);
 
   console.log(`✅ Uploaded ${fileType}: ${file.name} → ${savedPath}`);
   return json({ success: true, filePath: savedPath, fileName: file.name });
@@ -48,16 +52,91 @@ async function handleBlogUpload(req) {
   const blogDir = join(__dirname, 'public', 'blog');
   ensureDir(blogDir);
 
-  const ext = file.name.split('.').pop() || 'jpg';
-  const fileName = `${slug}.${ext}`;
+  const fileName = `${slug}.webp`;
   const filePath = join(blogDir, fileName);
   const buffer = Buffer.from(await file.arrayBuffer());
+  const webpBuffer = await convertImageToWebp(buffer);
 
   const { writeFileSync } = await import('fs');
-  writeFileSync(filePath, buffer);
+  writeFileSync(filePath, webpBuffer);
 
   console.log(`✅ Uploaded blog image: ${fileName}`);
   return json({ success: true, filePath: `/blog/${fileName}`, fileName });
+}
+
+/**
+ * POST /api/import/json — Import projects or blogs data from a JSON file.
+ */
+async function handleJsonImport(req) {
+  const formData = await req.formData();
+  const file = formData.get('file');
+  const target = String(formData.get('target') || 'projects');
+
+  if (!file) {
+    return error('No file provided', 400);
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    return error('Invalid JSON file', 400);
+  }
+
+  const records = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.projects)
+      ? parsed.projects
+      : Array.isArray(parsed?.blogs)
+        ? parsed.blogs
+        : parsed && typeof parsed === 'object'
+          ? [parsed]
+          : null;
+
+  if (!records) {
+    return error('JSON must contain an array of items, or a projects/blogs array property', 400);
+  }
+
+  const mergeById = (existing, incoming) => {
+    const byId = new Map(existing.map(item => [String(item.id), item]));
+
+    for (const item of incoming) {
+      const id = item?.id != null ? String(item.id) : '';
+
+      if (!id) {
+        byId.set(String(byId.size + 1), item);
+        continue;
+      }
+
+      byId.set(id, { ...(byId.get(id) || {}), ...item, id });
+    }
+
+    return Array.from(byId.values());
+  };
+
+  if (target === 'projects') {
+    const mergedProjects = mergeById(readProjects(), records);
+
+    if (!writeProjects(mergedProjects)) {
+      return error('Failed to import projects JSON', 500);
+    }
+
+    console.log(`✅ Imported ${records.length} projects into existing project data`);
+    return json({ success: true, target: 'projects', importedCount: records.length, totalCount: mergedProjects.length });
+  }
+
+  if (target === 'blogs') {
+    const mergedBlogs = mergeById(readBlogs(), records);
+
+    if (!writeBlogs(mergedBlogs)) {
+      return error('Failed to import blogs JSON', 500);
+    }
+
+    console.log(`✅ Imported ${records.length} blogs into existing blog data`);
+    return json({ success: true, target: 'blogs', importedCount: records.length, totalCount: mergedBlogs.length });
+  }
+
+  return error('Invalid import target', 400);
 }
 
 /**
@@ -91,6 +170,10 @@ export async function handleUploadRoute(req, path) {
 
   if (req.method === 'POST' && path === '/api/create-project-folders') {
     return handleCreateFolders(req);
+  }
+
+  if (req.method === 'POST' && path === '/api/import/json') {
+    return handleJsonImport(req);
   }
 
   return null; // not an upload route

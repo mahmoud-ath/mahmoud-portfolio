@@ -5,8 +5,9 @@
  */
 
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
-import { join, dirname } from 'path';
+import { join, dirname, parse } from 'path';
 import { fileURLToPath } from 'url';
+import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -58,6 +59,25 @@ function targetDirForType(fileType) {
   }
 }
 
+function normalizeImageBaseName(fileName) {
+  const parsed = parse(fileName);
+  const baseName = parsed.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  return baseName || 'image';
+}
+
+export function toWebpFileName(fileName) {
+  return `${normalizeImageBaseName(fileName)}.webp`;
+}
+
+export async function convertImageToWebp(fileBuffer) {
+  return sharp(fileBuffer).webp({ quality: 82 }).toBuffer();
+}
+
 /**
  * Save a file buffer to the correct project subfolder.
  * Returns the public-facing relative path (e.g. /Projects/10.slug/images/photo.jpg).
@@ -75,6 +95,26 @@ export function saveUploadedFile(fileBuffer, fileName, projectId, slug, fileType
   writeFileSync(filePath, fileBuffer);
 
   return `/Projects/${folder}/${subDir}/${fileName}`;
+}
+
+/**
+ * Save an uploaded image as WebP to the correct project subfolder.
+ */
+export async function saveUploadedImage(fileBuffer, fileName, projectId, slug, fileType) {
+  const folder = generateProjectFolderName(projectId, slug);
+  const subDir = targetDirForType(fileType);
+  const targetDir = join(PROJECTS_ROOT, folder, subDir);
+
+  if (!existsSync(targetDir)) {
+    mkdirSync(targetDir, { recursive: true });
+  }
+
+  const webpBuffer = await convertImageToWebp(fileBuffer);
+  const webpFileName = toWebpFileName(fileName);
+  const filePath = join(targetDir, webpFileName);
+  writeFileSync(filePath, webpBuffer);
+
+  return `/Projects/${folder}/${subDir}/${webpFileName}`;
 }
 
 /**
