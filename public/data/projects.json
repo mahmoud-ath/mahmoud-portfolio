@@ -775,5 +775,53 @@
     "createdAt": "2026-01-01",
     "completedAt": "2026-05-05",
     "id": "16"
+  },
+  {
+    "slug": "amazon-reviews-real-time-sentiment-analysis",
+    "title": "Amazon Reviews: Real-Time Sentiment Analysis Platform",
+    "description": "## Overview\n\nAn end-to-end data engineering and machine learning project for analyzing Amazon customer reviews through a streaming sentiment classification pipeline. Developed by Mahmoud El Gharib, Ezzoubair ZARQI, Mohamed EL ATTAR, and Abderrahmane BELKASMI under the supervision of Pr. Yasyn EL YUSUFI at FST Tangier, as part of the Big Data & Data Engineering module in the Master in Artificial Intelligence & Data Science, 2025–2026.\n\nThe platform connects historical data preparation, NLP experimentation, distributed inference, persistent storage, scheduled analytics, and an interactive dashboard.\n\n---\n\n## The Problem\n\nLarge volumes of customer reviews make manual sentiment analysis impractical. A useful system must classify positive, neutral, and negative feedback while handling class imbalance, preparing text consistently, and turning incoming predictions into product-level insights.\n\n---\n\n## The Solution\n\nA hybrid batch and streaming architecture uses Apache Spark for preprocessing and model training, Apache Kafka for review ingestion, Spark Structured Streaming for sentiment prediction, and MongoDB for storage. Apache Airflow schedules ingestion, aggregation, and monitoring tasks. A FastAPI backend exposes analytics to a Svelte dashboard.\n\nThe streaming source replays historical review records from CSV files; it is a local simulation of incoming reviews rather than a live connection to Amazon.\n\n---\n\n## Core Features\n\n- Exploratory analysis of 568,454 Amazon Fine Food Reviews\n- Three sentiment classes derived from star ratings: negative (1–2), neutral (3), and positive (4–5)\n- Data cleaning, duplicate handling, and stratified train/validation/test partitions\n- NLP preprocessing with negation preservation, lemmatization, unigrams, and bigrams\n- HashingTF and IDF features with 100,000 dimensions in the final training workflow\n- Logistic Regression, Naive Bayes, linear SVM, and Random Forest experiments\n- Class weighting, hyperparameter search, and decision threshold experiments\n- Kafka ingestion and distributed streaming sentiment prediction\n- MongoDB persistence through micro-batch processing\n- Airflow workflows for scheduled ingestion, nightly aggregation, and weekly distribution monitoring\n- FastAPI REST endpoints and Server-Sent Events\n- Dashboard views for sentiment statistics, monthly trends, products, model metrics, and recent predictions\n- Docker Compose deployment with shared networks and persistent volumes\n- Saved model artifacts, training metadata, evaluation outputs, and a French academic report\n\n---\n\n## Architecture\n\nHistorical CSV data is prepared in Spark and used to train a multinomial Logistic Regression classifier. The final NLP workflow combines review summaries and text, preserves negation words, applies lemmatization, and merges unigram and bigram features before TF-IDF weighting.\n\nA Kafka producer publishes review messages to the reviews.raw topic. Spark Structured Streaming loads the saved model and feature artifacts, transforms incoming text, predicts sentiment, and writes results to MongoDB using foreachBatch.\n\nAirflow coordinates scheduled tasks and precomputed analytics. FastAPI exposes stored predictions, aggregations, and model information through REST and streaming endpoints. The supplied technical documentation describes a Svelte 5, TypeScript, Vite, and Chart.js frontend.\n\nThe stack includes Python, PySpark, Spark MLlib, NLTK, Apache Kafka, ZooKeeper, Apache Airflow, MongoDB, FastAPI, Svelte, TypeScript, Chart.js, Docker, and Docker Compose.\n\n---\n\n## Challenges\n\nThe main challenges were the dominance of positive reviews, the ambiguity of neutral sentiment, maintaining consistent preprocessing between training and inference, moving notebook logic into Spark jobs, and coordinating multiple services.\n\nThe project explored stronger minority-class weights and threshold calibration. Python UDF-based lemmatization can add streaming overhead, while MongoDB writes through foreachBatch require explicit handling of retries and duplicate records.\n\n---\n\n## Results\n\nThe report documents the following initial validation benchmark:\n\n| Model | Reported global F1 | Negative F1 | Neutral F1 | Positive F1 | Training time |\n| --- | --- | --- | --- | --- | --- |\n| Linear SVM (One-vs-Rest) | 0.8065 | 0.5896 | 0.2444 | 0.8977 | 78.8 s |\n| Logistic Regression | 0.8038 | 0.5916 | 0.2558 | 0.8929 | 51.7 s |\n| Naive Bayes | 0.8002 | 0.6043 | 0.3004 | 0.8819 | 2.9 s |\n| Random Forest | 0.6914 | 0.0000 | 0.0000 | 0.8800 | 270.9 s |\n\nLogistic Regression was selected for further optimization and streaming integration. Linear SVM had the highest initial global F1; Naive Bayes had the highest initial neutral-class F1.\n\nThe optimized Logistic Regression used regParam=0.001, elasticNetParam=0.2, and maxIter=100. Its reported validation weighted F1 was 0.8473 before threshold calibration.\n\nSection 5.11 reports the following final test results on 56,847 reviews:\n\n| Metric | Reported result |\n| --- | --- |\n| Accuracy | 89.10% |\n| Weighted F1 | 0.8939 |\n| Weighted precision | 0.8974 |\n| Weighted recall | 0.8910 |\n\n| Sentiment | Precision | Recall | F1 |\n| --- | --- | --- | --- |\n| Negative | 0.7720 | 0.8006 | 0.7860 |\n| Neutral | 0.5158 | 0.5994 | 0.5545 |\n| Positive | 0.9578 | 0.9362 | 0.9469 |\n\nThese are reported academic experiment results. The supplied documents contain inconsistencies: the preprocessing chapter lists 38,392 test reviews, the final evaluation lists 56,847, and the displayed confusion matrix totals 56,847 but does not reproduce all listed metrics. The conclusion also gives a different neutral F1 estimate. The calibration table shows lower neutral F1 after calibration, so improvement from calibration is not established by that table. These figures should be reconciled against a single saved evaluation run before claiming reproducible final performance.\n\nThe report also documents local infrastructure, orchestration, storage, and dashboard validation. It does not establish production traffic, measured streaming throughput, or cloud deployment.\n\n---\n\n## What I Learned\n\n- Building a complete batch and streaming data pipeline\n- Preparing sparse NLP features with Spark\n- Comparing classifiers beyond a single aggregate score\n- Handling imbalanced sentiment classes and neutral-review ambiguity\n- Moving ML experimentation from notebooks into executable jobs\n- Reusing training artifacts during streaming inference\n- Integrating Kafka, Spark, MongoDB, Airflow, and FastAPI\n- Building dashboard analytics around persisted predictions\n- Deploying a multi-service environment with Docker Compose\n- Checking consistency between reported metrics, split sizes, and confusion matrices\n\n---\n\n## Limitations and Next Steps\n\nReconcile evaluation artifacts and dataset versions, verify preprocessing parity between training and streaming, and measure end-to-end latency and throughput. Improve neutral sentiment classification, test retry-safe MongoDB writes, and distinguish prediction-distribution monitoring from labeled performance evaluation. Future work includes Transformer-based NLP, native Spark NLP preprocessing, experiment tracking with MLflow, and deployment on managed cloud infrastructure.",
+    "category": "data-analyst",
+    "tags": [
+      "Big Data",
+      "Data Engineering",
+      "Sentiment Analysis",
+      "NLP",
+      "Apache Spark",
+      "Apache Kafka",
+      "Apache Airflow",
+      "MongoDB",
+      "FastAPI",
+      "Svelte",
+      "Machine Learning",
+      "Docker"
+    ],
+    "image": "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-00-59-pm-00.webp",
+    "images": [
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-00-59-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-11-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-18-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-23-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-29-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-53-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-01-58-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-02-11-pm-00.webp",
+      "/Projects/17.amazon-reviews-real-time-sentiment-analysis/images/fri-02-oct-2026-07-02-17-pm-00.webp"
+    ],
+    "featured": true,
+    "links": {
+      "github": "https://github.com/mahmoud-ath/Amazon-reviews-analysis",
+      "demo": "",
+      "docs": "/Projects/17.amazon-reviews-real-time-sentiment-analysis/docs/RAPPORT.pdf"
+    },
+    "videos": [],
+    "tier": "flagship",
+    "impactScore": 16,
+    "projectType": "Academic",
+    "difficulty": 5,
+    "isNew": true,
+    "isTrending": false,
+    "createdAt": "2026-03-03",
+    "completedAt": "2026-07-09",
+    "id": "17"
   }
 ]
