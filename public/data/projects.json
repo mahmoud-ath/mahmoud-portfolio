@@ -823,5 +823,51 @@
     "createdAt": "2026-03-03",
     "completedAt": "2026-07-09",
     "id": "17"
+  },
+  {
+    "slug": "reportiq-document-intelligence-rag-automation",
+    "title": "ReportIQ: Document Intelligence & AI Report Automation",
+    "description": "## Overview\n\nReportIQ is an AI platform for document intelligence, retrieval-augmented chat, and automated reporting. Developed by Mahmoud El Gharib and Ezzoubair ZARQI under the supervision of Pr. Mostafa EZZIYYANI, the project brings document processing, semantic search, and n8n workflows into a unified web interface.\n\nIts goal is to transform scattered business information into searchable knowledge and actionable reports.\n\n---\n\n## The Problem\n\nBusiness information is often spread across PDFs, emails, spreadsheets, and databases. Teams must search multiple sources and manually assemble reports, slowing access to useful insights.\n\nReportIQ addresses this fragmentation through centralized ingestion, questions answered from retrieved documents, and repeatable reporting workflows.\n\n---\n\n## The Solution\n\nThe platform combines three capabilities:\n\n- Intelligent documents: upload files, extract text and metadata, generate embeddings, and index content for semantic retrieval.\n- RAG chat: ask questions in natural language and receive contextual answers with source references.\n- Automation: use n8n to coordinate ingestion, data transformation, AI analysis, report generation, and delivery.\n\nA dashboard provides access to document processing jobs, uploads, chat, and generated reports.\n\n---\n\n## Core Features\n\n- Bulk document upload through a drag-and-drop interface\n- Upload interface listing PDF, TXT, CSV, Excel, JSON, PowerPoint, and image inputs\n- Automatic text and metadata extraction in the documented ingestion workflow\n- Vector embeddings and semantic indexing\n- PostgreSQL and pgvector for structured data and vector search\n- RAG answers with retrieved context and source references\n- Conversational memory in the documented chat architecture\n- Document processing queue with status and creation timestamps\n- Dashboard summaries for documents, embeddings, job activity, and generated reports\n- n8n workflow for scheduled data ingestion and AI-assisted transformation\n- n8n workflow for AI-powered report generation\n- Scheduled, webhook, and manual report triggers shown in the workflow\n- Report listing and detail pages with HTML and text views\n- Report content copying\n- MinIO storage for documents, reports, and cached files\n- Docker-based infrastructure\n\n---\n\n## Architecture\n\nThe frontend uses SvelteKit, TypeScript, and Tailwind CSS. A Python FastAPI backend handles document processing, embedding management, and RAG chat endpoints.\n\nPostgreSQL stores structured application and workflow data, while pgvector supports vector indexing and semantic retrieval. MinIO provides object storage for documents, reports, and cached files.\n\nThe AI stack shown in the presentation includes LangChain and Groq. n8n coordinates scheduled tasks, database queries, JavaScript transformations, language model calls, report formatting, persistence, and email delivery steps. Docker provides the infrastructure layer.\n\nThe documented document pipeline follows upload, text and metadata extraction, embedding generation, and indexing. The chat pipeline converts a question into a vector, retrieves relevant text chunks, and sends the retrieved context to a language model to generate an answer with citations.\n\n---\n\n## Automation Workflows\n\n### Smart Data Ingestion\n\nThe first n8n workflow shows an hourly trigger, a PostgreSQL query, source merging, JavaScript cleaning and transformation, a Basic LLM Chain connected to a Groq chat model, and database insertion.\n\n### AI-Powered Report Generation\n\nThe second workflow shows webhook, manual, and Monday-at-9-AM triggers. It retrieves the previous week's insights, aggregates report data, calls a Groq-backed language model, merges the outputs, and formats report content. Database insertion and Gmail delivery nodes appear at the end.\n\nThe presentation also proposes daily executive summaries, email attachment processing, and multi-source synchronization as use cases. Their full implementation is not established by the screenshots alone.\n\n---\n\n## Challenges\n\nThe architecture brings together document processing, vector retrieval, model responses, workflow execution, and storage. Key engineering considerations include keeping indexed content aligned with source documents, passing retrieved context into generation, tracking background jobs, and coordinating API and n8n operations.\n\nSource citations help users inspect the evidence behind an answer, while report history and job status make automated processing easier to follow.\n\n---\n\n## Results\n\nThe presentation demonstrates a working interface with an overview dashboard, a completed-job queue, a bulk upload page, a RAG conversation with source references, a report list, and a rendered weekly report.\n\n| Demonstrated capability | Evidence in the presentation |\n| --- | --- |\n| Processing visibility | Dashboard shows 27 completed jobs |\n| Indexed content | Dashboard shows 44 documents with embeddings |\n| Reporting | Report list contains 5 generated reports |\n| Structured ingestion | Dashboard shows 50 structured data rows |\n| RAG interaction | Chat screenshot summarizes mailbox issues with source references |\n| Report reading | Detail page displays a weekly AI ingestion report with summary and analysis |\n\nThese counts describe the demonstration environment. They are not throughput benchmarks, production usage statistics, or measures of retrieval quality.\n\nThe supplied presentation does not provide a quantitative evaluation of answer accuracy, citation correctness, latency, or time saved. The statement about up to 12 hours per week lost to data silos describes the motivating problem, rather than a measured ReportIQ outcome.\n\n---\n\n## What I Learned\n\n- Designing a document intelligence platform around ingestion, retrieval, and reporting\n- Connecting SvelteKit interfaces to a FastAPI backend\n- Using PostgreSQL and pgvector for semantic retrieval\n- Combining LangChain and Groq with retrieved document context\n- Presenting source references in a conversational interface\n- Building n8n workflows with schedules, webhooks, database nodes, and JavaScript\n- Turning stored insights into AI-assisted reports\n- Separating structured data storage from object storage\n- Making document jobs and generated reports visible through a dashboard\n\n---\n\n## Limitations and Next Steps\n\nEvaluate retrieval relevance, answer faithfulness, and citation correctness on representative questions. Verify extraction behavior for each advertised file type, including image-based documents. Measure ingestion and response latency, test workflow retries and failure recovery, and validate report quality.\n\nFurther work can strengthen access control, document-level permissions, sensitive data handling, observability, and deployment reliability. The supplied presentation does not establish these capabilities or a public production deployment.",
+    "category": "data-analyst",
+    "tags": [
+      "Artificial Intelligence",
+      "RAG",
+      "Document Intelligence",
+      "Workflow Automation",
+      "n8n",
+      "LangChain",
+      "Groq",
+      "FastAPI",
+      "SvelteKit",
+      "PostgreSQL",
+      "pgvector",
+      "MinIO",
+      "Docker"
+    ],
+    "image": "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation.webp",
+    "images": [
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation-5.webp",
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation-4.webp",
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation-3.webp",
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation-2.webp",
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation-1.webp",
+      "/Projects/18.reportiq-document-intelligence-rag-automation/images/report-iq-n8n-automation.webp"
+    ],
+    "featured": true,
+    "links": {
+      "github": "https://github.com/ReportIQ-Project",
+      "demo": "",
+      "docs": "/Projects/18.reportiq-document-intelligence-rag-automation/docs/REPORT-IQ  n8n automation.pdf"
+    },
+    "videos": [],
+    "tier": "flagship",
+    "impactScore": 16,
+    "projectType": "Academic",
+    "difficulty": 5,
+    "isNew": true,
+    "isTrending": false,
+    "createdAt": "2025-11-29",
+    "completedAt": "2026-01-07",
+    "id": "18"
   }
 ]
