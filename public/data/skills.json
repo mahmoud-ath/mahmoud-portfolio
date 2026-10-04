@@ -1,0 +1,177 @@
+[
+  {
+    "id": "1",
+    "category": "Programming Languages",
+    "name": "Python",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "2",
+    "category": "Programming Languages",
+    "name": "JavaScript",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "3",
+    "category": "Programming Languages",
+    "name": "TypeScript",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "5",
+    "category": "Programming Languages",
+    "name": "C",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "6",
+    "category": "Frontend",
+    "name": "React",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "7",
+    "category": "Frontend",
+    "name": "Next.js",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "8",
+    "category": "Frontend",
+    "name": "Tailwind CSS",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "9",
+    "category": "Frontend",
+    "name": "Framer Motion",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "10",
+    "category": "Backend",
+    "name": "Django",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "11",
+    "category": "Backend",
+    "name": "FastAPI",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "12",
+    "category": "Databases",
+    "name": "PostgreSQL",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "13",
+    "category": "Databases",
+    "name": "Redis",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "14",
+    "category": "Databases",
+    "name": "mysql",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "15",
+    "category": "Data & AI",
+    "name": "Machine Learning",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "16",
+    "category": "Data & AI",
+    "name": "Pandas",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "17",
+    "category": "Data & AI",
+    "name": "NumPy",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "18",
+    "category": "Data & AI",
+    "name": "Scikit-learn",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "19",
+    "category": "DevOps & Tools",
+    "name": "Docker",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "20",
+    "category": "DevOps & Tools",
+    "name": "Git",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "21",
+    "category": "DevOps & Tools",
+    "name": "GitHub",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "22",
+    "category": "DevOps & Tools",
+    "name": "Linux",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "23",
+    "category": "DevOps & Tools",
+    "name": "VS Code",
+    "proficiency": "Advanced"
+  },
+  {
+    "id": "24",
+    "category": "Graphic Design",
+    "name": "Adobe Photoshop",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "25",
+    "category": "Graphic Design",
+    "name": "Adobe Illustrator",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "26",
+    "category": "Graphic Design",
+    "name": "Figma",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "27",
+    "category": "Graphic Design",
+    "name": "canva",
+    "proficiency": "Advanced",
+    "icon": ""
+  },
+  {
+    "id": "28",
+    "category": "video Editing",
+    "name": "Adobe Premiere Pro",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "29",
+    "category": "video Editing",
+    "name": "adobe after effect",
+    "proficiency": "Beginner"
+  },
+  {
+    "id": "30",
+    "category": "video Editing",
+    "name": "DaVinci Resolve",
+    "proficiency": "Beginner"
+  }
+]

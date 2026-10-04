@@ -4,6 +4,9 @@
  * Delegates every request to domain-specific route handlers.
  * Projects → api/routes/projects.js
  * Blogs    → api/routes/blogs.js
+ * Skills   → api/routes/skills.js
+ * Journey  → api/routes/journey.js
+ * Project Images → api/routes/projectImages.js
  * Uploads  → api/routes/upload.js
  *
  * Start:  bun run api-server.js
@@ -11,7 +14,10 @@
 
 import { handlePreflight, json, error } from './api/middleware/cors.js';
 import { handleProjectRoute } from './api/routes/projects.js';
+import { handleProjectImagesRoute } from './api/routes/projectImages.js';
 import { handleBlogRoute } from './api/routes/blogs.js';
+import { handleSkillRoute } from './api/routes/skills.js';
+import { handleJourneyRoute } from './api/routes/journey.js';
 import { handleUploadRoute } from './api/routes/upload.js';
 
 const PORT = 3001;
@@ -41,7 +47,16 @@ Bun.serve({
       response = await handleProjectRoute(req, path);
       if (response) return response;
 
+      response = await handleProjectImagesRoute(req, path);
+      if (response) return response;
+
       response = await handleBlogRoute(req, path);
+      if (response) return response;
+
+      response = await handleSkillRoute(req, path);
+      if (response) return response;
+
+      response = await handleJourneyRoute(req, path);
       if (response) return response;
 
       // 4. Unknown route

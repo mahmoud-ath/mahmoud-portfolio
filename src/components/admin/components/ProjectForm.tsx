@@ -4,8 +4,13 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText, GripVertical, Image as ImageIcon, Loader2, PlayCircle, Save, Star, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText, FolderOpen, GripVertical, Image as ImageIcon, Loader2, PlayCircle, RefreshCw, Save, Star, Trash2, Upload, X } from 'lucide-react';
 import { Project, ProjectCategory, ProjectTier, ProjectType, DifficultyLevel } from '../../../lib/types/Project_Section';
+import {
+  getProjectFolderImages,
+  getProjectImageFolders,
+  ProjectImageFolder,
+} from '../../../lib/api/projectsAPI';
 
 interface ProjectFormProps {
   initialData?: Project;
@@ -221,6 +226,18 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
   const [submitError, setSubmitError] = useState('');
   const [draggedGalleryId, setDraggedGalleryId] = useState<string | null>(null);
   const [previewBrokenIds, setPreviewBrokenIds] = useState<Record<string, boolean>>({});
+
+  // Image browser — reuse files already stored under public/Projects/<folder>/images/
+  const [pickerFolders, setPickerFolders] = useState<ProjectImageFolder[]>([]);
+  const [pickerFolder, setPickerFolder] = useState('');
+  const [pickerImages, setPickerImages] = useState<string[]>([]);
+  const [pickerSelected, setPickerSelected] = useState<string[]>([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerError, setPickerError] = useState('');
+  const [pickerLoaded, setPickerLoaded] = useState(false);
+
+  /** Folder the current project writes to (id.slug). */
+  const projectFolderName = `${manualProjectId || 'temp'}.${formData.slug || 'new-project'}`;
 
   const statusLabel = useMemo(() => {
     if (saving) return 'Saving...';
@@ -590,6 +607,92 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
     } catch (error) {
       setCoverUploadError(error instanceof Error ? error.message : 'Failed to upload cover image');
     }
+  };
+
+  /* ── Image browser ── */
+
+  const loadPickerImages = async (folder: string) => {
+    if (!folder) return;
+    setPickerLoading(true);
+    setPickerError('');
+    setPickerSelected([]);
+    try {
+      setPickerImages(await getProjectFolderImages(folder));
+    } catch (error) {
+      setPickerImages([]);
+      setPickerError(error instanceof Error ? error.message : 'Failed to load images');
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const loadPickerFolders = async () => {
+    setPickerLoading(true);
+    setPickerError('');
+    try {
+      const folders = await getProjectImageFolders();
+      setPickerFolders(folders);
+      setPickerLoaded(true);
+
+      const expected = projectFolderName;
+      const preferred =
+        (pickerFolder && folders.some(f => f.folder === pickerFolder) ? pickerFolder : '') ||
+        (folders.some(f => f.folder === expected) ? expected : '') ||
+        folders[0]?.folder ||
+        '';
+
+      setPickerFolder(preferred);
+      if (preferred) {
+        setPickerImages(await getProjectFolderImages(preferred));
+      } else {
+        setPickerImages([]);
+      }
+    } catch (error) {
+      setPickerError(error instanceof Error ? error.message : 'Failed to load project images');
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'media' || pickerLoaded || pickerLoading) return;
+    loadPickerFolders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, pickerLoaded]);
+
+  const togglePickerImage = (path: string) =>
+    setPickerSelected(prev =>
+      prev.includes(path) ? prev.filter(item => item !== path) : [...prev, path],
+    );
+
+  const usePickerImageAsCover = (path: string) => {
+    setCoverPreviewError(false);
+    setFormData(prev => ({ ...prev, image: path }));
+    markDirty();
+  };
+
+  const addPickerSelectionToGallery = () => {
+    if (pickerSelected.length === 0) return;
+
+    const existing = new Set(galleryItems.map(item => item.src));
+    const additions = pickerSelected
+      .filter(path => !existing.has(path))
+      .map(path => ({
+        id: nextGalleryId(),
+        src: path,
+        source: 'url' as const,
+        status: 'ready' as const,
+        fileName: getFileNameFromPath(path),
+      }));
+
+    if (additions.length === 0) {
+      setGalleryErrors(prev => ({ ...prev, gallery: 'Those images are already in the gallery.' }));
+      return;
+    }
+
+    setGalleryErrors(prev => ({ ...prev, gallery: '' }));
+    updateGalleryState(current => [...current, ...additions]);
+    setPickerSelected([]);
   };
 
   const handleDocumentUpload = async (file: File) => {
@@ -1496,6 +1599,148 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
                             </div>
                           );
                         })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Browse images already in public/Projects/ ── */}
+                  <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                          <FolderOpen size={13} /> Project images
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Reuse saved images</h3>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                          Pick files that already exist in <code>public/Projects/&lt;folder&gt;/images/</code> — no re-upload needed.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={loadPickerFolders}
+                        disabled={pickerLoading}
+                        className="inline-flex items-center gap-2 rounded-full border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                      >
+                        <RefreshCw size={14} className={pickerLoading ? 'animate-spin' : ''} /> Refresh
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={pickerFolder}
+                        onChange={e => {
+                          setPickerFolder(e.target.value);
+                          loadPickerImages(e.target.value);
+                        }}
+                        className="min-w-[14rem] flex-1 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                      >
+                        <option value="">Select a project folder…</option>
+                        {pickerFolders.map(entry => (
+                          <option key={entry.folder} value={entry.folder}>
+                            {entry.folder} ({entry.imageCount})
+                          </option>
+                        ))}
+                      </select>
+                      <code className="rounded-xl bg-gray-100 px-3 py-2 text-xs text-gray-600 dark:bg-gray-950 dark:text-gray-300">
+                        this project → {projectFolderName}
+                      </code>
+                    </div>
+
+                    {pickerError && <p className="text-sm text-red-600 dark:text-red-400">{pickerError}</p>}
+
+                    {pickerLoading && pickerImages.length === 0 ? (
+                      <div className="flex items-center gap-2 rounded-2xl border border-gray-200 px-4 py-6 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                        <Loader2 size={16} className="animate-spin" /> Loading images…
+                      </div>
+                    ) : pickerImages.length > 0 ? (
+                      <>
+                        <div className="grid max-h-80 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
+                          {pickerImages.map(path => {
+                            const selected = pickerSelected.includes(path);
+                            const inGallery = galleryItems.some(item => item.src === path);
+                            const isCover = formData.image === path;
+
+                            return (
+                              <div
+                                key={path}
+                                className={`overflow-hidden rounded-2xl border transition ${
+                                  selected
+                                    ? 'border-gray-900 ring-2 ring-gray-900/20 dark:border-white dark:ring-white/20'
+                                    : 'border-gray-200 dark:border-gray-800'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => togglePickerImage(path)}
+                                  className="relative block w-full"
+                                  title={selected ? 'Deselect' : 'Select'}
+                                >
+                                  <img src={path} alt="" className="h-24 w-full object-cover" loading="lazy" />
+                                  <span className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
+                                    {isCover && (
+                                      <span className="rounded-full bg-green-600/90 px-2 py-0.5 text-[10px] font-medium text-white">cover</span>
+                                    )}
+                                    {inGallery && (
+                                      <span className="rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white">in gallery</span>
+                                    )}
+                                  </span>
+                                </button>
+                                <div className="flex items-center justify-between gap-1 border-t border-gray-200 bg-white px-2 py-1.5 dark:border-gray-800 dark:bg-gray-900">
+                                  <span className="truncate text-[10px] text-gray-500 dark:text-gray-400" title={path}>
+                                    {getFileNameFromPath(path)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => usePickerImageAsCover(path)}
+                                    title="Use as cover image"
+                                    className="flex-shrink-0 rounded-md border border-gray-200 p-1 text-gray-600 transition hover:bg-gray-100 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800"
+                                  >
+                                    <ImageIcon size={11} />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={addPickerSelectionToGallery}
+                            disabled={pickerSelected.length === 0}
+                            className="rounded-2xl bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+                          >
+                            Add {pickerSelected.length > 0 ? pickerSelected.length : ''} to gallery
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPickerSelected(pickerImages)}
+                            className="rounded-2xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                          >
+                            Select all
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPickerSelected([])}
+                            disabled={pickerSelected.length === 0}
+                            className="rounded-2xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </>
+                    ) : pickerFolder ? (
+                      <p className="rounded-2xl border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                        This folder has no images yet.
+                      </p>
+                    ) : (
+                      <div className="rounded-2xl border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                        <p className="font-medium text-gray-700 dark:text-gray-200">This project has no folder yet.</p>
+                        <p className="mt-1">
+                          Upload a cover or gallery image above — it is saved to{' '}
+                          <code className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-gray-950">/Projects/{projectFolderName}/images/</code>{' '}
+                          and will show up here.
+                        </p>
                       </div>
                     )}
                   </div>

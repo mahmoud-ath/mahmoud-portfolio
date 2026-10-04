@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import SectionHeader from '../layout/SectionHeader';
-import { SKILLS_BY_CATEGORY_WITH_PROFICIENCY } from '../../lib/data/skills';
-import { getColoredIcon } from '../../lib/utils/iconify';
+import { getAllSkills } from '../../lib/api/skillsAPI';
+import { FALLBACK_SKILLS } from '../../lib/data/skills';
+import { groupSkills, SkillItem } from '../../lib/types/Skills_Section';
+import { resolveSkillIcon } from '../../lib/utils/iconify';
 
 // ── Proficiency Dots ─────────────────────────────────────────
 const ProficiencyDots: React.FC<{ level: string }> = ({ level }) => {
@@ -31,30 +33,24 @@ const ProficiencyDots: React.FC<{ level: string }> = ({ level }) => {
 };
 
 // ── Merged Categories ────────────────────────────────────────
-const MERGED_CATEGORIES: Record<string, string[]> = {
-  'Programming Languages': ['Programming Languages'],
-  'Frameworks & Technologies': ['Frontend', 'Backend'],
-  Databases: ['Databases'],
-  'Data & AI': ['Data & AI'],
-  'DevOps & Tools': ['DevOps & Tools'],
-  Creative: ['Graphic Design', 'video Editing'],
-};
-
-function getMergedSkills(originalKeys: string[]) {
-  const result: { name: string; skills: { name: string; proficiency: string }[] }[] = [];
-  for (const [mergedName, sourceKeys] of Object.entries(MERGED_CATEGORIES)) {
-    const skills: { name: string; proficiency: string }[] = [];
-    for (const key of sourceKeys) {
-      const group = SKILLS_BY_CATEGORY_WITH_PROFICIENCY[key as keyof typeof SKILLS_BY_CATEGORY_WITH_PROFICIENCY];
-      if (group) skills.push(...group);
-    }
-    if (skills.length > 0) result.push({ name: mergedName, skills });
-  }
-  return result;
-}
-
 const Skills: React.FC = () => {
-  const mergedCategories = useMemo(() => getMergedSkills(), []);
+  const [skills, setSkills] = useState<SkillItem[]>(FALLBACK_SKILLS);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getAllSkills()
+      .then((items) => {
+        if (!cancelled && Array.isArray(items) && items.length > 0) setSkills(items);
+      })
+      .catch((error) => console.error('Failed to load skills:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const mergedCategories = useMemo(() => groupSkills(skills), [skills]);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
   const containerVariants = {
@@ -124,7 +120,7 @@ const Skills: React.FC = () => {
                   {/* Skills List */}
                   <div className="space-y-2">
                     {skills.map((skill) => {
-                      const iconUrl = getColoredIcon(skill.name);
+                      const iconUrl = resolveSkillIcon(skill.icon, skill.name);
                       return (
                         <motion.div
                           key={`${category}-${skill.name}`}
@@ -218,7 +214,7 @@ const Skills: React.FC = () => {
                       >
                         <div className="px-4 py-4 bg-slate-50/50 dark:bg-slate-800/30 border-t border-slate-200 dark:border-slate-700/60 space-y-2 transition-colors duration-300">
                           {skills.map((skill) => {
-                            const iconUrl = getColoredIcon(skill.name);
+                            const iconUrl = resolveSkillIcon(skill.icon, skill.name);
                             return (
                               <motion.div
                                 key={`${category}-${skill.name}`}

@@ -20,9 +20,38 @@ import {
 } from '../../../lib/api/blogsAPI';
 import ProjectForm from './ProjectForm';
 import BlogForm from './BlogForm';
-import { AlertCircle, Plus, Trash2, X, FileText, FolderKanban, Search, ArrowUpDown, MoreHorizontal, PencilLine, LogOut, Star } from 'lucide-react';
+import SkillsManager from './SkillsManager';
+import JourneyManager from './JourneyManager';
+import { AlertCircle, Plus, Trash2, X, FileText, FolderKanban, Search, ArrowUpDown, MoreHorizontal, PencilLine, LogOut, Star, Wrench, Route } from 'lucide-react';
 
-type Tab = 'projects' | 'blogs';
+type Tab = 'projects' | 'blogs' | 'skills' | 'journey';
+
+const TAB_META: Record<Tab, { label: string; heading: string; description: string }> = {
+  projects: {
+    label: 'Projects',
+    heading: 'Project library',
+    description: 'Manage projects, gallery order, links, and metadata.',
+  },
+  blogs: {
+    label: 'Blog Posts',
+    heading: 'Blog library',
+    description: 'Manage posts, cover images, tags, and editorial content.',
+  },
+  skills: {
+    label: 'Skills',
+    heading: 'Skills library',
+    description: 'Manage skill categories, proficiency levels and ordering.',
+  },
+  journey: {
+    label: 'Journey',
+    heading: 'My Journey',
+    description: 'Manage work experience, education and certifications.',
+  },
+};
+
+/** Tabs backed by the projects/blogs tables (vs. the dedicated managers). */
+const isCollectionTab = (tab: Tab): tab is 'projects' | 'blogs' =>
+  tab === 'projects' || tab === 'blogs';
 
 const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
@@ -68,7 +97,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
   // Fetch data on mount and tab change
   useEffect(() => {
     if (state.tab === 'projects') loadProjects();
-    else loadBlogs();
+    else if (state.tab === 'blogs') loadBlogs();
   }, [state.tab]);
 
   // Clear success message after 5 seconds
@@ -357,49 +386,66 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
         <aside className="border-b border-gray-200 bg-white/95 px-3 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:flex-col lg:border-b-0 lg:border-r">
           <div className="flex items-center gap-3 pb-4">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-900 text-white dark:bg-white dark:text-gray-900">
-              {state.tab === 'projects' ? <FolderKanban size={20} /> : <FileText size={20} />}
+              {state.tab === 'projects' && <FolderKanban size={20} />}
+              {state.tab === 'blogs' && <FileText size={20} />}
+              {state.tab === 'skills' && <Wrench size={20} />}
+              {state.tab === 'journey' && <Route size={20} />}
             </div>
             <div>
               <p className="text-xs uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Admin</p>
               <h1 className="text-base font-semibold leading-tight">
-                {state.tab === 'projects' ? 'Projects' : 'Blog Posts'}
+                {TAB_META[state.tab].label}
               </h1>
             </div>
           </div>
 
           <div className="space-y-2">
             <button
-              onClick={() => setState(prev => ({ ...prev, tab: 'projects', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              onClick={() => setState(prev => ({ ...prev, tab: 'projects', formMode: 'hidden', searchQuery: '', filterCategory: 'all', expandedId: null }))}
               className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'projects' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
             >
               <span className="flex items-center gap-2"><FolderKanban size={16} /> Projects</span>
               <span className="text-xs opacity-70">{state.projects.length}</span>
             </button>
             <button
-              onClick={() => setState(prev => ({ ...prev, tab: 'blogs', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              onClick={() => setState(prev => ({ ...prev, tab: 'blogs', formMode: 'hidden', searchQuery: '', filterCategory: 'all', expandedId: null }))}
               className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'blogs' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
             >
               <span className="flex items-center gap-2"><FileText size={16} /> Blog Posts</span>
               <span className="text-xs opacity-70">{state.blogs.length}</span>
             </button>
+            <button
+              onClick={() => setState(prev => ({ ...prev, tab: 'skills', formMode: 'hidden', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'skills' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
+            >
+              <span className="flex items-center gap-2"><Wrench size={16} /> Skills</span>
+            </button>
+            <button
+              onClick={() => setState(prev => ({ ...prev, tab: 'journey', formMode: 'hidden', searchQuery: '', filterCategory: 'all', expandedId: null }))}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm transition ${state.tab === 'journey' ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900' : 'border-gray-200 bg-transparent hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800'}`}
+            >
+              <span className="flex items-center gap-2"><Route size={16} /> Journey</span>
+            </button>
           </div>
 
-          <div className="mt-5 space-y-2">
-            <button
-              onClick={state.tab === 'projects' ? handleCreateClick : handleCreateBlogClick}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
-            >
-              <Plus size={18} /> Create {state.tab === 'projects' ? 'Project' : 'Blog'}
-            </button>
-            <input ref={jsonFileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleJsonImport} />
-            <button
-              onClick={handleJsonImportClick}
-              disabled={importingJson}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              {importingJson ? 'Importing...' : 'Import JSON'}
-            </button>
-          </div>
+          {isCollectionTab(state.tab) && (
+            <div className="mt-5 space-y-2">
+              <button
+                onClick={state.tab === 'projects' ? handleCreateClick : handleCreateBlogClick}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+              >
+                <Plus size={18} /> Create {state.tab === 'projects' ? 'Project' : 'Blog'}
+              </button>
+              <input ref={jsonFileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleJsonImport} />
+              <button
+                onClick={handleJsonImportClick}
+                disabled={importingJson}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+              >
+                {importingJson ? 'Importing...' : 'Import JSON'}
+              </button>
+            </div>
+          )}
 
           <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
             <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-white">
@@ -419,15 +465,28 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
         </aside>
 
         <main className="flex-1 px-4 py-4 md:px-6 lg:px-8 lg:py-6">
+          {state.tab === 'skills' && (
+            <div className="mx-auto max-w-[1400px]">
+              <SkillsManager />
+            </div>
+          )}
+
+          {state.tab === 'journey' && (
+            <div className="mx-auto max-w-[1400px]">
+              <JourneyManager />
+            </div>
+          )}
+
+          {isCollectionTab(state.tab) && (
           <div className="mx-auto max-w-[1400px] space-y-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Content management</p>
                 <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                  {state.tab === 'projects' ? 'Project library' : 'Blog library'}
+                  {TAB_META[state.tab].heading}
                 </h2>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                  {state.tab === 'projects' ? 'Manage projects, gallery order, links, and metadata.' : 'Manage posts, cover images, tags, and editorial content.'}
+                  {TAB_META[state.tab].description}
                 </p>
               </div>
 
@@ -617,6 +676,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
               </section>
             )}
           </div>
+          )}
         </main>
       </div>
     </div>

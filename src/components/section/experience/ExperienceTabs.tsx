@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Briefcase, GraduationCap, Award } from 'lucide-react';
 import SectionHeader from '../../layout/SectionHeader';
@@ -8,7 +8,7 @@ import WorkExperience from './tabs/WorkExperience';
 import Education from './tabs/Education';
 import Certifications from './tabs/Certifications';
 import { TabType, tabs,} from '../../../lib/types/Experience_Section';
-import {experienceData, educationData, certificationsData} from '../../../lib/data/Experience';
+import { getJourney, JOURNEY_FALLBACK, JourneyData } from '../../../lib/api/journeyAPI';
 // Icon mapping for Lucide icons
 const iconComponents = {
   Briefcase,
@@ -16,34 +16,62 @@ const iconComponents = {
   Award,
 } as const;
 
+const renderEmptyState = (message: string) => (
+  <div className="rounded-3xl border border-slate-200/70 bg-white/70 p-10 text-center text-sm text-slate-500 shadow-sm backdrop-blur-md dark:border-slate-700/70 dark:bg-slate-800/70 dark:text-slate-400">
+    {message}
+  </div>
+);
+
 const ExperienceTabs: React.FC = () => {
+  const [journey, setJourney] = useState<JourneyData>(JOURNEY_FALLBACK);
   const [activeTab, setActiveTab] = useState<TabType>('experience');
-  const [activeExperienceId, setActiveExperienceId] = useState(experienceData[0]?.id || '');
-  const [activeEducationId, setActiveEducationId] = useState(educationData[0]?.id || '');
-  const [activeCertificationId, setActiveCertificationId] = useState(certificationsData[0]?.id || '');
+  const [activeExperienceId, setActiveExperienceId] = useState(JOURNEY_FALLBACK.experience[0]?.id || '');
+  const [activeEducationId, setActiveEducationId] = useState(JOURNEY_FALLBACK.education[0]?.id || '');
+  const [activeCertificationId, setActiveCertificationId] = useState(JOURNEY_FALLBACK.certifications[0]?.id || '');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getJourney()
+      .then((data) => {
+        if (cancelled) return;
+        setJourney(data);
+        setActiveExperienceId(prev => prev || data.experience[0]?.id || '');
+        setActiveEducationId(prev => prev || data.education[0]?.id || '');
+        setActiveCertificationId(prev => prev || data.certifications[0]?.id || '');
+      })
+      .catch((error) => console.error('Failed to load journey data:', error));
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
       case 'experience':
+        if (journey.experience.length === 0) return renderEmptyState('No work experience has been added yet.');
         return (
           <WorkExperience
-            data={experienceData}
+            data={journey.experience}
             activeId={activeExperienceId}
             onItemChange={setActiveExperienceId}
           />
         );
       case 'education':
+        if (journey.education.length === 0) return renderEmptyState('No education entries have been added yet.');
         return (
           <Education
-            data={educationData}
+            data={journey.education}
             activeId={activeEducationId}
             onItemChange={setActiveEducationId}
           />
         );
       case 'certifications':
+        if (journey.certifications.length === 0) return renderEmptyState('No certifications have been added yet.');
         return (
           <Certifications
-            data={certificationsData}
+            data={journey.certifications}
             activeId={activeCertificationId}
             onItemChange={setActiveCertificationId}
           />

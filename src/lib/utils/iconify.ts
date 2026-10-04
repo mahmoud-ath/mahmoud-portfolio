@@ -89,3 +89,45 @@ export const getColoredIcon = (iconName: string): string => {
   return icons[iconName] || icons[iconName.toLowerCase()] || '';
 };
 
+/* ── Skill icon overrides ───────────────────────────────────── */
+
+/** Iconify collections offered as presets in the admin icon editor. */
+export const ICONIFY_COLLECTIONS = [
+  'devicon',
+  'simple-icons',
+  'logos',
+  'skill-icons',
+  'tabler',
+  'mdi',
+];
+
+/**
+ * Build an Iconify API URL.
+ * buildIconifyUrl('devicon', 'python') → https://api.iconify.design/devicon/python.svg
+ */
+export const buildIconifyUrl = (collection: string, iconName: string): string => {
+  const collectionName = collection.trim();
+  const icon = iconName.trim();
+
+  if (!collectionName || !icon) return '';
+  return `https://api.iconify.design/${collectionName}/${icon}.svg`;
+};
+
+/** The name-based icon from the lookup map above (no explicit override). */
+export const getAutoIcon = (name: string): string => getColoredIcon(name);
+
+/**
+ * Resolve the icon shown for a skill:
+ * 1. the explicit icon stored on the skill (Iconify URL or local file path
+ *    such as /Skills/logos/python.svg),
+ * 2. otherwise the name-based lookup map above.
+ */
+export const resolveSkillIcon = (
+  icon: string | null | undefined,
+  name: string
+): string => {
+  const explicit = (icon ?? '').trim();
+  if (explicit) return explicit;
+  return getColoredIcon(name);
+};
+

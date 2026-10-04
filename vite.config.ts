@@ -9,6 +9,20 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3004,
         host: '0.0.0.0',
+        // Vite forces a full page reload for any change inside publicDir. The
+        // admin writes its content (JSON data + uploads) straight into public/,
+        // so watching those paths would wipe the form you are editing.
+        watch: {
+          ignored: [
+            '**/public/data/**',
+            '**/public/Projects/**',
+            '**/public/blog/**',
+            '**/public/Skills/**',
+            '**/public/Experience/**',
+            '**/public/General/**',
+            '**/public/archive/**',
+          ],
+        },
         proxy: {
           // Proxy all API requests to the consolidated server
           '/api': {

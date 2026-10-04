@@ -155,6 +155,46 @@ export async function updateProjectsBatch(newProjects: Project[]): Promise<Proje
 }
 
 /**
+ * Project image browser
+ * Lists the images that already exist inside public/Projects/<folder>/images/
+ * so they can be reused in the admin without uploading them again.
+ */
+
+export interface ProjectImageFolder {
+  folder: string;
+  imageCount: number;
+}
+
+/**
+ * List every project folder that contains at least one image.
+ */
+export async function getProjectImageFolders(): Promise<ProjectImageFolder[]> {
+  const response = await fetch(`${API_BASE_URL}/project-images`);
+
+  if (!response.ok) {
+    throw new Error(`Failed to list project folders (${response.status})`);
+  }
+
+  const result = await response.json();
+  return Array.isArray(result?.folders) ? result.folders : [];
+}
+
+/**
+ * List the image paths inside one project folder.
+ */
+export async function getProjectFolderImages(folder: string): Promise<string[]> {
+  const response = await fetch(`${API_BASE_URL}/project-images?folder=${encodeURIComponent(folder)}`);
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Failed to list images (${response.status})`);
+  }
+
+  const result = await response.json();
+  return Array.isArray(result?.images) ? result.images : [];
+}
+
+/**
  * Default export for backward compatibility
  */
 export default {
@@ -164,4 +204,6 @@ export default {
   updateProject,
   deleteProject,
   updateProjectsBatch,
+  getProjectImageFolders,
+  getProjectFolderImages,
 };

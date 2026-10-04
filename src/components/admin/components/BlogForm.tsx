@@ -5,7 +5,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { BlogPost } from '../../../lib/data/blogs';
-import { Upload } from 'lucide-react';
+import { AlertCircle, ExternalLink, Trash2, Upload } from 'lucide-react';
+
+const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
 interface BlogFormProps {
   initialData?: BlogPost;
@@ -14,6 +16,11 @@ interface BlogFormProps {
   loading?: boolean;
   mode: 'create' | 'edit';
 }
+
+const today = () => new Date().toISOString().split('T')[0];
+
+const generateSlug = (title: string) =>
+  title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
 
 const BlogForm: React.FC<BlogFormProps> = ({
   initialData,
@@ -29,6 +36,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
     image: initialData?.image || '',
     readTime: initialData?.readTime || '5 min',
     tags: initialData?.tags || [],
+    date: initialData?.date || today(),
     content: initialData?.content?.join('\n') || '',
     featured: initialData?.featured || false,
   });
@@ -40,6 +48,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
     image: initialData?.image || '',
     readTime: initialData?.readTime || '5 min',
     tags: initialData?.tags || [],
+    date: initialData?.date || today(),
     content: initialData?.content?.join('\n') || '',
     featured: initialData?.featured || false,
   });
@@ -47,6 +56,8 @@ const BlogForm: React.FC<BlogFormProps> = ({
   const [tagInput, setTagInput] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
   const [dirty, setDirty] = useState(false);
@@ -55,6 +66,9 @@ const BlogForm: React.FC<BlogFormProps> = ({
     setFormData(buildFormData());
     setSlugTouched(Boolean(initialData?.slug));
     setDirty(false);
+    setErrors({});
+    setUploadError(null);
+    setImageError(false);
   }, [initialData, mode]);
 
   useEffect(() => {
@@ -73,31 +87,38 @@ const BlogForm: React.FC<BlogFormProps> = ({
     if (!file) return;
 
     setUploading(true);
+    setUploadError(null);
+
     try {
       const uploadData = new FormData();
       uploadData.append('file', file);
-      uploadData.append('slug', formData.slug || 'new-post');
+      uploadData.append(
+        'slug',
+        formData.slug || generateSlug(formData.title) || 'new-post'
+      );
 
-      const res = await fetch('/api/upload/blog', {
+      const res = await fetch(`${API_BASE_URL}/upload/blog`, {
         method: 'POST',
         body: uploadData,
       });
 
-      if (!res.ok) throw new Error('Upload failed');
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || `Upload failed (${res.status})`);
+      }
 
       const result = await res.json();
       setFormData(prev => ({ ...prev, image: result.filePath }));
+      setImageError(false);
+      setErrors(prev => ({ ...prev, image: '' }));
       setDirty(true);
     } catch (err) {
-      console.error('Upload error:', err);
+      setUploadError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
-
-  const generateSlug = (title: string) =>
-    title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
 
   useEffect(() => {
     if (mode === 'create' && formData.title && !slugTouched) {
@@ -134,8 +155,12 @@ const BlogForm: React.FC<BlogFormProps> = ({
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
     if (!formData.title.trim()) newErrors.title = 'Title is required';
+    if (!formData.slug.trim()) newErrors.slug = 'Slug is required';
+    else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(formData.slug.trim())) {
+      newErrors.slug = 'Use lowercase letters, numbers and single hyphens only';
+    }
     if (!formData.excerpt.trim()) newErrors.excerpt = 'Excerpt is required';
-    if (!formData.image.trim()) newErrors.image = 'Image URL is required';
+    if (!formData.image.trim()) newErrors.image = 'Cover image is required — upload one or paste a path';
     if (!formData.content.trim()) newErrors.content = 'Content is required';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -143,22 +168,27 @@ const BlogForm: React.FC<BlogFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) {
+      setUploadError('Wait for the image upload to finish before saving.');
+      return;
+    }
     if (!validate()) return;
 
     const contentLines = formData.content.split('\n').filter(line => line.trim());
 
     const data = {
-      slug: formData.slug,
-      title: formData.title,
-      excerpt: formData.excerpt,
-      image: formData.image,
+      slug: formData.slug.trim(),
+      title: formData.title.trim(),
+      excerpt: formData.excerpt.trim(),
+      image: formData.image.trim(),
       readTime: formData.readTime,
       tags: formData.tags,
+      date: formData.date || today(),
       content: contentLines,
       featured: formData.featured,
-      date: initialData?.date || new Date().toISOString().split('T')[0],
     };
 
+    // The dashboard renders submit errors above the form.
     await onSubmit(data);
     setDirty(false);
   };
@@ -206,29 +236,63 @@ const BlogForm: React.FC<BlogFormProps> = ({
 
           <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800">
             <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Media</h3>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Image *</label>
-            <div className="mb-2 flex flex-wrap gap-2">
-              <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" id="blog-image-upload" />
-              <label htmlFor="blog-image-upload" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">
-                <Upload size={16} className={uploading ? 'animate-pulse' : ''} /> {uploading ? 'Uploading...' : 'Upload Image'}
-              </label>
-              <span className="self-center text-xs text-gray-500 dark:text-gray-400">or paste URL below</span>
-            </div>
-            <input type="text" name="image" value={formData.image} onChange={handleChange} className={inputClass('image')} placeholder="/blog/my-post.webp or https://..." data-field="image" />
-            {errors.image && <p className="mt-1 text-xs text-red-500">{errors.image}</p>}
-            {formData.image && (
-              <div className="mt-3 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-                <img src={formData.image} alt="Preview" className="h-40 w-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Cover image *</label>
+
+            {uploadError && (
+              <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">
+                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                <span className="flex-1">{uploadError}</span>
+                <button type="button" onClick={() => setUploadError(null)} className="text-xs underline">dismiss</button>
               </div>
             )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {formData.image && /^https?:\/\//i.test(formData.image) && (
-                <button type="button" onClick={() => window.open(formData.image, '_blank', 'noopener,noreferrer')} className="rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">Open image</button>
-              )}
+
+            <div className="mb-3 flex flex-wrap gap-2">
+              <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" id="blog-image-upload" />
+              <label htmlFor="blog-image-upload" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">
+                <Upload size={16} className={uploading ? 'animate-pulse' : ''} />
+                {uploading ? 'Uploading...' : formData.image ? 'Change image' : 'Upload image'}
+              </label>
               {formData.image && (
-                <button type="button" onClick={() => { setFormData(prev => ({ ...prev, image: '' })); setDirty(true); }} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/20">Remove image</button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => window.open(formData.image, '_blank', 'noopener,noreferrer')}
+                    className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+                  >
+                    <ExternalLink size={16} /> Open image
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFormData(prev => ({ ...prev, image: '' })); setImageError(false); setDirty(true); }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/20"
+                  >
+                    <Trash2 size={16} /> Remove image
+                  </button>
+                </>
               )}
             </div>
+
+            <input type="text" name="image" value={formData.image} onChange={(e) => { setImageError(false); handleChange(e); }} className={inputClass('image')} placeholder="/blog/my-post.webp or https://..." data-field="image" />
+            {errors.image && <p className="mt-1 text-xs text-red-500">{errors.image}</p>}
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Uploads are converted to WebP and saved as <code>/blog/&lt;slug&gt;.webp</code>.</p>
+
+            {formData.image && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
+                {imageError ? (
+                  <p className="bg-red-50 px-3 py-6 text-center text-xs text-red-600 dark:bg-red-900/20 dark:text-red-300">
+                    This image could not be loaded. Check the path or upload a new file.
+                  </p>
+                ) : (
+                  <img
+                    key={formData.image}
+                    src={formData.image}
+                    alt="Cover preview"
+                    className="h-40 w-full object-cover"
+                    onError={() => setImageError(true)}
+                  />
+                )}
+              </div>
+            )}
           </section>
 
           <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800">
@@ -254,7 +318,13 @@ const BlogForm: React.FC<BlogFormProps> = ({
             <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Body *</label>
             <textarea name="content" value={formData.content} onChange={handleChange} rows={14} className={`${inputClass('content')} font-mono text-sm`} placeholder="Each line becomes a paragraph. Use ## for headings, - for lists, etc." data-field="content" />
             {errors.content && <p className="mt-1 text-xs text-red-500">{errors.content}</p>}
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Each line is a separate paragraph. Supports markdown-like syntax.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Each non-empty line becomes a paragraph.{' '}
+              <span className="font-medium">
+                {formData.content.split('\n').filter(line => line.trim()).length} paragraph(s),{' '}
+                {formData.content.trim() ? formData.content.trim().split(/\s+/).length : 0} word(s)
+              </span>
+            </p>
           </section>
         </div>
 
@@ -263,8 +333,9 @@ const BlogForm: React.FC<BlogFormProps> = ({
             <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Advanced</h3>
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Created Date</label>
-                <input type="date" name="createdAt" value={initialData?.date || new Date().toISOString().split('T')[0]} disabled className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400" />
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Publish Date</label>
+                <input type="date" name="date" value={formData.date} onChange={handleChange} className={inputClass('date')} data-field="date" />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Used for sorting the blog list.</p>
               </div>
               <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
                 <input type="checkbox" id="featured" checked={formData.featured} onChange={handleCheckChange} className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700" />
@@ -283,10 +354,16 @@ const BlogForm: React.FC<BlogFormProps> = ({
             </p>
           </section>
 
+          {uploading && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+              Uploading media — saving is disabled until it finishes.
+            </p>
+          )}
+
           <div className="flex gap-3">
             <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-gray-200 px-4 py-3 font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">Cancel</button>
-            <button type="submit" disabled={loading} className="flex-1 rounded-xl bg-gray-900 px-4 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900">
-              {loading ? 'Saving...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
+            <button type="submit" disabled={loading || uploading} className="flex-1 rounded-xl bg-gray-900 px-4 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900">
+              {loading ? 'Saving...' : uploading ? 'Uploading...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
             </button>
           </div>
         </aside>

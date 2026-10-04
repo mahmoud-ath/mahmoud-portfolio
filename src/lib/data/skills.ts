@@ -1,8 +1,9 @@
-// process to add new skill 
-// 1.add category in skills.tsx : const categoryOrder 
+// process to add new skill
+// 1.add category in skills.tsx : const categoryOrder
 // 2.go to dat/skill.ts add your skills 
 // 3.go to utils/iconify.ts to add icons of the skills 
 
+import { SkillItem } from '../types/Skills_Section';
 
 // Skills with proficiency levels
 export const SKILLS_BY_CATEGORY_WITH_PROFICIENCY = {
@@ -58,4 +59,19 @@ export const SKILLS_BY_CATEGORY_WITH_PROFICIENCY = {
     { name: 'DaVinci Resolve', proficiency: 'Beginner' },
     ]
 };
+
+/**
+ * Flattened fallback used when `public/data/skills.json` cannot be loaded
+ * (e.g. the Bun API is not running and the static JSON is unavailable).
+ */
+export const FALLBACK_SKILLS: SkillItem[] = Object.entries(
+  SKILLS_BY_CATEGORY_WITH_PROFICIENCY
+).flatMap(([category, skills], categoryIndex) =>
+  skills.map((skill, skillIndex) => ({
+    id: `${categoryIndex + 1}-${skillIndex + 1}`,
+    category,
+    name: skill.name,
+    proficiency: skill.proficiency,
+  }))
+);
 
