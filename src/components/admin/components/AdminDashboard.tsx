@@ -22,6 +22,7 @@ import ProjectForm from './ProjectForm';
 import BlogForm from './BlogForm';
 import SkillsManager from './SkillsManager';
 import JourneyManager from './JourneyManager';
+import { getCategoryMeta } from '../../../lib/data/projects/projectConfig';
 import { AlertCircle, Plus, Trash2, X, FileText, FolderKanban, Search, ArrowUpDown, MoreHorizontal, PencilLine, LogOut, Star, Wrench, Route } from 'lucide-react';
 
 type Tab = 'projects' | 'blogs' | 'skills' | 'journey';
@@ -318,6 +319,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
 
   const closeAllMenus = () => setActiveMenuId(null);
 
+  /** Categories present in the data (presets + any custom ones added in the admin). */
+  const categoryOptions = React.useMemo(
+    () => Array.from(new Set(state.projects.map(project => project.category))).filter(Boolean),
+    [state.projects],
+  );
+
   const formatDate = (value?: string | null) => {
     if (!value) return '—';
     const parsed = new Date(value);
@@ -364,6 +371,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
               onCancel={handleFormCancel}
               loading={state.loading}
               mode={state.formMode}
+              knownCategories={categoryOptions}
             />
           ) : (
             <BlogForm
@@ -526,9 +534,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     className="rounded-xl border border-gray-200 bg-transparent px-3 py-2 text-sm outline-none dark:border-gray-800"
                   >
                     <option value="all">All Categories</option>
-                    <option value="web-dev">Web Development</option>
-                    <option value="machine-learning">Machine Learning</option>
-                    <option value="data-analyst">Data Analysis</option>
+                    {categoryOptions.map(category => (
+                      <option key={category} value={category}>{getCategoryMeta(category).label}</option>
+                    ))}
                   </select>
                 ) : (
                   <div className="rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-500 dark:border-gray-800">Blog filters are search-based</div>
@@ -557,8 +565,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                       <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                         <th className="px-4 py-3">Project</th>
                         <th className="px-4 py-3">Category</th>
-                        <th className="px-4 py-3">Tier</th>
-                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Type</th>
                         <th className="px-4 py-3">Featured</th>
                         <th className="px-4 py-3">Impact</th>
                         <th className="px-4 py-3">Date</th>
@@ -575,14 +582,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                                 <div className="font-medium text-gray-900 dark:text-white">{project.title}</div>
                                 <div className="mt-1 flex flex-wrap gap-1 text-xs text-gray-500 dark:text-gray-400">
                                   {project.featured && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">Featured</span>}
-                                  {project.isNew && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">New</span>}
-                                  {project.isTrending && <span className="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-800">Trending</span>}
                                 </div>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.category}</td>
-                          <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.tier}</td>
                           <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">{project.projectType}</td>
                           <td className="px-4 py-4 text-sm text-gray-600 dark:text-gray-300">
                             <button

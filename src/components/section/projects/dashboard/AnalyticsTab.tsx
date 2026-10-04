@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Project } from '../../../../lib/types/Project_Section';
-import { PROJECT_CATEGORIES } from '../../../../lib/data/projects/projectConfig';
+import { getCategoryMeta } from '../../../../lib/data/projects/projectConfig';
 import { useProjectStats } from '../../../../lib/hooks';
 import { TrendingUp, Award, Code2, Layers, BarChart3, BookOpen } from 'lucide-react';
 import GitHubRepoCard from './GitHubRepoCard';
@@ -9,6 +9,13 @@ import GitHubRepoCard from './GitHubRepoCard';
 interface AnalyticsTabProps {
   projects: Project[];
 }
+
+/** Bar colours for the built-in categories; others fall back to the first entry. */
+const CATEGORY_BAR_COLORS: Record<string, string> = {
+  'web-dev': 'bg-github-blue',
+  'machine-learning': 'bg-github-purple',
+  'data-analyst': 'bg-github-green',
+};
 
 // ── Stagger container ────────────────────────────────────────
 const container = {
@@ -105,12 +112,15 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ projects }) => {
   }, [projects]);
   const maxDifficulty = Math.max(...difficultyDist, 1);
 
+  // ── Categories present in the data (custom ones included) ──
+  const categoryKeys = useMemo(
+    () => Array.from(new Set(projects.map(p => p.category))).filter(Boolean),
+    [projects],
+  );
+
   // ── Category max ───────────────────────────────────────────
   const categoryMax = Math.max(
-    ...Object.values(PROJECT_CATEGORIES).map((_, i) => {
-      const key = Object.keys(PROJECT_CATEGORIES)[i];
-      return projects.filter(p => p.category === key).length;
-    }),
+    ...categoryKeys.map(key => projects.filter(p => p.category === key).length),
     1,
   );
 
@@ -161,19 +171,15 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ projects }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Section icon={<Layers className="w-5 h-5" />} title="Category Breakdown">
           <div className="space-y-4">
-            {Object.entries(PROJECT_CATEGORIES).map(([key, cat]) => {
+            {categoryKeys.map((key) => {
               const count = projects.filter(p => p.category === key).length;
               return (
                 <Bar
                   key={key}
-                  label={cat.label}
+                  label={getCategoryMeta(key).label}
                   value={count}
                   max={categoryMax}
-                  color={
-                    key === 'web-dev' ? 'bg-github-blue' :
-                    key === 'machine-learning' ? 'bg-github-purple' :
-                    'bg-github-green'
-                  }
+                  color={CATEGORY_BAR_COLORS[key] || 'bg-github-blue'}
                 />
               );
             })}

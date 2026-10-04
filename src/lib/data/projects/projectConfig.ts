@@ -1,6 +1,6 @@
 /**
  * Project Configuration
- * Defines categories, project types, tiers, and other static configurations
+ * Defines categories, project types and other static configurations
  */
 
 export const PROJECT_CATEGORIES = {
@@ -25,12 +25,47 @@ export const PROJECT_CATEGORIES = {
   
 } as const;
 
-export const PROJECT_TIERS = {
-  flagship: { label: 'Flagship', color: 'from-red-500 to-orange-500', priority: 4 },
-  major: { label: 'Major', color: 'from-blue-500 to-purple-500', priority: 3 },
-  standard: { label: 'Standard', color: 'from-green-500 to-blue-500', priority: 2 },
-  experimental: { label: 'Experimental', color: 'from-gray-500 to-slate-500', priority: 1 }
-} as const;
+export interface ProjectCategoryMeta {
+  label: string;
+  icon: string;
+  description: string;
+  color: string;
+}
+
+/** Colours cycled through for categories created from the admin. */
+const FALLBACK_CATEGORY_COLORS = [
+  'bg-indigo-500',
+  'bg-teal-500',
+  'bg-amber-500',
+  'bg-rose-500',
+  'bg-cyan-500',
+  'bg-violet-500',
+];
+
+/** "data-engineering" → "Data Engineering" */
+export const humanizeCategory = (key: string): string =>
+  key
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, char => char.toUpperCase());
+
+/**
+ * Metadata for any category key. Custom categories added from the admin panel
+ * get a generated label, a default icon and a rotating colour.
+ */
+export const getCategoryMeta = (key: string): ProjectCategoryMeta => {
+  const preset = (PROJECT_CATEGORIES as Record<string, ProjectCategoryMeta>)[key];
+  if (preset) return preset;
+
+  const hash = Array.from(key).reduce((sum, char) => sum + char.charCodeAt(0), 0);
+
+  return {
+    label: humanizeCategory(key) || key || 'Uncategorized',
+    icon: 'folder',
+    description: '',
+    color: FALLBACK_CATEGORY_COLORS[hash % FALLBACK_CATEGORY_COLORS.length],
+  };
+};
 
 export const PROJECT_TYPES = {
   'case-study': { label: 'Case Study', icon: 'award' },
@@ -63,12 +98,8 @@ export const VIEW_MODES = {
   list: 'list'
 } as const;
 
-// Get all category keys
-export const CATEGORY_KEYS = Object.keys(PROJECT_CATEGORIES) as Array<keyof typeof PROJECT_CATEGORIES>;
-
 // Export types
-export type ProjectCategory = keyof typeof PROJECT_CATEGORIES;
-export type ProjectTier = keyof typeof PROJECT_TIERS;
+export type ProjectCategory = string;
 export type ProjectType = keyof typeof PROJECT_TYPES;
 export type DifficultyLevel = keyof typeof DIFFICULTY_LEVELS;
 export type SortOption = keyof typeof SORT_OPTIONS;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Briefcase, GraduationCap, Award } from 'lucide-react';
 import SectionHeader from '../../layout/SectionHeader';
@@ -8,7 +8,12 @@ import WorkExperience from './tabs/WorkExperience';
 import Education from './tabs/Education';
 import Certifications from './tabs/Certifications';
 import { TabType, tabs,} from '../../../lib/types/Experience_Section';
-import { getJourney, JOURNEY_FALLBACK, JourneyData } from '../../../lib/api/journeyAPI';
+import {
+  getJourney,
+  JOURNEY_FALLBACK,
+  JourneyData,
+  pickLatestJourneyId,
+} from '../../../lib/api/journeyAPI';
 // Icon mapping for Lucide icons
 const iconComponents = {
   Briefcase,
@@ -25,9 +30,29 @@ const renderEmptyState = (message: string) => (
 const ExperienceTabs: React.FC = () => {
   const [journey, setJourney] = useState<JourneyData>(JOURNEY_FALLBACK);
   const [activeTab, setActiveTab] = useState<TabType>('experience');
-  const [activeExperienceId, setActiveExperienceId] = useState(JOURNEY_FALLBACK.experience[0]?.id || '');
-  const [activeEducationId, setActiveEducationId] = useState(JOURNEY_FALLBACK.education[0]?.id || '');
-  const [activeCertificationId, setActiveCertificationId] = useState(JOURNEY_FALLBACK.certifications[0]?.id || '');
+  const [activeExperienceId, setActiveExperienceId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.experience));
+  const [activeEducationId, setActiveEducationId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.education));
+  const [activeCertificationId, setActiveCertificationId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.certifications));
+
+  // Once the visitor picks an entry themselves we stop re-selecting for them.
+  const userPickedExperienceRef = useRef(false);
+  const userPickedEducationRef = useRef(false);
+  const userPickedCertificationRef = useRef(false);
+
+  const handleExperienceChange = (id: string) => {
+    userPickedExperienceRef.current = true;
+    setActiveExperienceId(id);
+  };
+
+  const handleEducationChange = (id: string) => {
+    userPickedEducationRef.current = true;
+    setActiveEducationId(id);
+  };
+
+  const handleCertificationChange = (id: string) => {
+    userPickedCertificationRef.current = true;
+    setActiveCertificationId(id);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -36,9 +61,19 @@ const ExperienceTabs: React.FC = () => {
       .then((data) => {
         if (cancelled) return;
         setJourney(data);
-        setActiveExperienceId(prev => prev || data.experience[0]?.id || '');
-        setActiveEducationId(prev => prev || data.education[0]?.id || '');
-        setActiveCertificationId(prev => prev || data.certifications[0]?.id || '');
+
+        // The initial selection comes from the bundled fallback, so once the
+        // real data arrives default to the newest entry (unless the visitor
+        // already chose one).
+        if (!userPickedExperienceRef.current) {
+          setActiveExperienceId(pickLatestJourneyId(data.experience));
+        }
+        if (!userPickedEducationRef.current) {
+          setActiveEducationId(pickLatestJourneyId(data.education));
+        }
+        if (!userPickedCertificationRef.current) {
+          setActiveCertificationId(pickLatestJourneyId(data.certifications));
+        }
       })
       .catch((error) => console.error('Failed to load journey data:', error));
 
@@ -55,7 +90,7 @@ const ExperienceTabs: React.FC = () => {
           <WorkExperience
             data={journey.experience}
             activeId={activeExperienceId}
-            onItemChange={setActiveExperienceId}
+            onItemChange={handleExperienceChange}
           />
         );
       case 'education':
@@ -64,7 +99,7 @@ const ExperienceTabs: React.FC = () => {
           <Education
             data={journey.education}
             activeId={activeEducationId}
-            onItemChange={setActiveEducationId}
+            onItemChange={handleEducationChange}
           />
         );
       case 'certifications':
@@ -73,7 +108,7 @@ const ExperienceTabs: React.FC = () => {
           <Certifications
             data={journey.certifications}
             activeId={activeCertificationId}
-            onItemChange={setActiveCertificationId}
+            onItemChange={handleCertificationChange}
           />
         );
       default:

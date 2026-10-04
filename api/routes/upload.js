@@ -12,11 +12,34 @@ import { readProjects, readBlogs, writeProjects, writeBlogs, readSkills, writeSk
 
 const __dirname = join(fileURLToPath(import.meta.url), '..', '..', '..');
 
+/** Largest accepted project document (PDF, deck, dataset). */
+const MAX_DOCUMENT_BYTES = 64 * 1024 * 1024; // 64 MB
+
+/**
+ * Parse a multipart body without throwing.
+ * A truncated or aborted body used to bubble up as an unhandled DOMException
+ * (`AbortError: The connection was closed`), which the client only saw as a
+ * proxy error. Returning null lets the caller answer with a real message.
+ */
+async function readFormData(req) {
+  try {
+    return await req.formData();
+  } catch (err) {
+    console.error('Multipart parse failed:', err?.message || err);
+    return null;
+  }
+}
+
+const UPLOAD_READ_ERROR =
+  'The upload was interrupted before the file could be read. Large files need more time — check your connection and try again.';
+
 /**
  * POST /api/upload — Upload a project file (image, doc, etc.)
  */
 async function handleProjectUpload(req) {
-  const formData = await req.formData();
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
   const file = formData.get('file');
   const projectId = formData.get('projectId') || 'temp';
   const slug = formData.get('slug') || 'new-project';
@@ -26,23 +49,31 @@ async function handleProjectUpload(req) {
     return error('No file provided', 400);
   }
 
-  createProjectDirectories(projectId, slug);
-
   const buffer = Buffer.from(await file.arrayBuffer());
   const isImageUpload = fileType === 'image' || fileType === 'gallery' || file.type?.startsWith('image/');
+
+  if (!isImageUpload && buffer.byteLength > MAX_DOCUMENT_BYTES) {
+    return error('This document is larger than 64 MB. Please compress it or upload it in smaller parts.', 413);
+  }
+
+  createProjectDirectories(projectId, slug);
+
   const savedPath = isImageUpload
     ? await saveUploadedImage(buffer, file.name, projectId, slug, fileType)
     : saveUploadedFile(buffer, file.name, projectId, slug, fileType);
 
-  console.log(`✅ Uploaded ${fileType}: ${file.name} → ${savedPath}`);
-  return json({ success: true, filePath: savedPath, fileName: file.name });
+  const sizeMb = (buffer.byteLength / (1024 * 1024)).toFixed(1);
+  console.log(`✅ Uploaded ${fileType}: ${file.name} (${sizeMb} MB) → ${savedPath}`);
+  return json({ success: true, filePath: savedPath, fileName: file.name, bytes: buffer.byteLength });
 }
 
 /**
  * POST /api/upload/blog — Upload a blog cover image.
  */
 async function handleBlogUpload(req) {
-  const formData = await req.formData();
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
   const file = formData.get('file');
   const slug = formData.get('slug') || 'new-post';
 
@@ -100,7 +131,9 @@ function sanitizeSvg(svg) {
  * converted to .webp in the same folder.
  */
 async function handleSkillIconUpload(req) {
-  const formData = await req.formData();
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
   const file = formData.get('file');
 
   if (!file) {
@@ -146,7 +179,9 @@ async function handleSkillIconUpload(req) {
  * Stored as .webp under public/Experience/certifications/.
  */
 async function handleCertificationUpload(req) {
-  const formData = await req.formData();
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
   const file = formData.get('file');
   const nameHint = formData.get('slug');
 
@@ -191,7 +226,9 @@ async function handleCertificationUpload(req) {
  * POST /api/import/json — Import projects, blogs, skills or journey data from a JSON file.
  */
 async function handleJsonImport(req) {
-  const formData = await req.formData();
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
   const file = formData.get('file');
   const target = String(formData.get('target') || 'projects');
 

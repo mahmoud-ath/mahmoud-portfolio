@@ -1,6 +1,6 @@
 import React from 'react';
 import { Project } from '../../../../lib/types/Project_Section';
-import { PROJECT_CATEGORIES, DIFFICULTY_LEVELS } from '../../../../lib/data/projects/projectConfig';
+import { getCategoryMeta, DIFFICULTY_LEVELS } from '../../../../lib/data/projects/projectConfig';
 import { formatDate, getProjectStatus, stripMarkdown } from '../../../../lib/utils/projectUtils';
 import { ExternalLink, Github } from 'lucide-react';
 
@@ -13,8 +13,8 @@ const ProjectListItem: React.FC<{ project: Project; onSelect: (slug: string) => 
   project,
   onSelect
 }) => {
-  const category = PROJECT_CATEGORIES[project.category as keyof typeof PROJECT_CATEGORIES];
-  const difficulty = DIFFICULTY_LEVELS[project.difficulty as keyof typeof DIFFICULTY_LEVELS];
+  const category = getCategoryMeta(project.category);
+  const difficulty = DIFFICULTY_LEVELS[project.difficulty as keyof typeof DIFFICULTY_LEVELS] || DIFFICULTY_LEVELS[3];
 
   return (
     <div
@@ -47,11 +47,6 @@ const ProjectListItem: React.FC<{ project: Project; onSelect: (slug: string) => 
             {project.featured && (
               <span className="px-2 py-1 bg-themeYellow/20 dark:bg-themeYellow/20 text-themeYellow dark:text-themeYellow text-xs font-semibold rounded transition-colors duration-300">
                 Featured
-              </span>
-            )}
-            {project.isNew && (
-              <span className="px-2 py-1 bg-themeRed/10 dark:bg-themeRed/20 text-themeRed dark:text-themeRed text-xs font-semibold rounded transition-colors duration-300">
-                New
               </span>
             )}
           </div>

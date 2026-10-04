@@ -34,6 +34,76 @@ export const JOURNEY_FALLBACK: JourneyData = {
   certifications: certificationsData,
 };
 
+/* ── Latest-entry detection ─────────────────────────────────── */
+
+const MONTH_NAMES = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+];
+
+/**
+ * Score a free-text date like "April 2025 - June 2025" or "2021 – 2024"
+ * by its most recent point in time, so ranges compare by their end.
+ * Returns 0 when nothing usable is found.
+ */
+export function dateScore(value?: string | null): number {
+  if (!value) return 0;
+
+  const text = String(value).toLowerCase();
+  let best = 0;
+
+  for (const match of text.matchAll(/(\d{4})/g)) {
+    const year = Number(match[1]);
+    if (year < 1900 || year > 2100) continue;
+
+    let month = 0;
+
+    // Month name before the year: "april 2025"
+    const before = text.slice(Math.max(0, (match.index ?? 0) - 12), match.index ?? 0);
+    for (let i = 0; i < MONTH_NAMES.length; i += 1) {
+      if (before.includes(MONTH_NAMES[i])) month = i + 1;
+    }
+
+    // Numeric month after the year: "2025-06", "2025/6"
+    if (!month) {
+      const after = text.slice((match.index ?? 0) + 4, (match.index ?? 0) + 10);
+      const numeric = after.match(/(\d{1,2})/);
+      if (numeric) {
+        const parsed = Number(numeric[1]);
+        if (parsed >= 1 && parsed <= 12) month = parsed;
+      }
+    }
+
+    best = Math.max(best, year * 100 + month);
+  }
+
+  return best;
+}
+
+/**
+ * Id of the most recent entry (the "latest experience" / newest degree).
+ * Entries with an equal score keep the stored order, so the admin's manual
+ * ordering still decides between ties.
+ */
+export function pickLatestJourneyId<T extends { id: string; date?: string }>(
+  items: T[]
+): string {
+  if (!Array.isArray(items) || items.length === 0) return '';
+
+  let bestId = items[0].id;
+  let bestScore = dateScore(items[0].date);
+
+  for (const item of items.slice(1)) {
+    const score = dateScore(item.date);
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = item.id;
+    }
+  }
+
+  return bestId;
+}
+
 function normalizeJourney(data: any): JourneyData {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return JOURNEY_FALLBACK;
 

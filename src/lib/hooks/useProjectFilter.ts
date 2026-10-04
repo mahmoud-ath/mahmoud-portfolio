@@ -4,17 +4,15 @@
  */
 
 import { useState, useMemo } from 'react';
-import { Project, FilterState, ProjectCategory, ProjectTier, ProjectType } from '../types/Project_Section';
+import { Project, FilterState, ProjectCategory, ProjectType } from '../types/Project_Section';
 
 export const useProjectFilter = (projects: Project[]) => {
   const [filters, setFilters] = useState<FilterState>({
     searchQuery: '',
     categories: [],
-    tiers: [],
     projectTypes: [],
     difficultyRange: [1, 5],
     showFeaturedOnly: false,
-    showNewOnly: false,
     sortBy: 'date-newest',
     viewMode: 'grid'
   });
@@ -38,11 +36,6 @@ export const useProjectFilter = (projects: Project[]) => {
       result = result.filter(p => filters.categories.includes(p.category));
     }
 
-    // Tier filter
-    if (filters.tiers.length > 0) {
-      result = result.filter(p => filters.tiers.includes(p.tier));
-    }
-
     // Project type filter
     if (filters.projectTypes.length > 0) {
       result = result.filter(p => filters.projectTypes.includes(p.projectType));
@@ -57,11 +50,6 @@ export const useProjectFilter = (projects: Project[]) => {
     // Featured only filter
     if (filters.showFeaturedOnly) {
       result = result.filter(p => p.featured);
-    }
-
-    // New only filter
-    if (filters.showNewOnly) {
-      result = result.filter(p => p.isNew);
     }
 
     // Sorting
@@ -101,15 +89,6 @@ export const useProjectFilter = (projects: Project[]) => {
     }));
   };
 
-  const toggleTier = (tier: ProjectTier) => {
-    setFilters(prev => ({
-      ...prev,
-      tiers: prev.tiers.includes(tier)
-        ? prev.tiers.filter(t => t !== tier)
-        : [...prev.tiers, tier]
-    }));
-  };
-
   const toggleProjectType = (type: ProjectType) => {
     setFilters(prev => ({
       ...prev,
@@ -127,10 +106,6 @@ export const useProjectFilter = (projects: Project[]) => {
     setFilters(prev => ({ ...prev, showFeaturedOnly: !prev.showFeaturedOnly }));
   };
 
-  const toggleNewOnly = () => {
-    setFilters(prev => ({ ...prev, showNewOnly: !prev.showNewOnly }));
-  };
-
   const setSortBy = (sortBy: FilterState['sortBy']) => {
     setFilters(prev => ({ ...prev, sortBy }));
   };
@@ -143,11 +118,9 @@ export const useProjectFilter = (projects: Project[]) => {
     setFilters({
       searchQuery: '',
       categories: [],
-      tiers: [],
       projectTypes: [],
       difficultyRange: [1, 5],
       showFeaturedOnly: false,
-      showNewOnly: false,
       sortBy: 'date-newest',
       viewMode: 'grid'
     });
@@ -158,11 +131,9 @@ export const useProjectFilter = (projects: Project[]) => {
     filteredProjects,
     updateSearchQuery,
     toggleCategory,
-    toggleTier,
     toggleProjectType,
     setDifficultyRange,
     toggleFeaturedOnly,
-    toggleNewOnly,
     setSortBy,
     setViewMode,
     resetFilters

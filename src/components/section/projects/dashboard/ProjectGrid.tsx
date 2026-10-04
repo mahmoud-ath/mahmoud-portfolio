@@ -1,6 +1,6 @@
 import React from 'react';
 import { Project } from '../../../../lib/types/Project_Section';
-import { PROJECT_CATEGORIES } from '../../../../lib/data/projects/projectConfig';
+import { getCategoryMeta } from '../../../../lib/data/projects/projectConfig';
 import { stripMarkdown } from '../../../../lib/utils/projectUtils';
 import { Zap } from 'lucide-react';
 
@@ -13,7 +13,7 @@ const ProjectCard: React.FC<{ project: Project; onSelect: (slug: string) => void
   project,
   onSelect
 }) => {
-  const category = PROJECT_CATEGORIES[project.category as keyof typeof PROJECT_CATEGORIES];
+  const category = getCategoryMeta(project.category);
   
   const scrollToTop = () => {
     const scrollStep = -window.scrollY / 15;
@@ -54,16 +54,6 @@ const ProjectCard: React.FC<{ project: Project; onSelect: (slug: string) => void
     <div className="flex items-center gap-2 px-3 py-1.5 bg-white text-gray-800 rounded-lg text-xs font-bold border-2 border-gray-800 shadow-[4px_4px_0_0_rgba(0,0,0,1)] transition-all duration-300 hover:shadow-[2px_2px_0_0_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1">
       <Zap className="w-3 h-3" />
       Featured
-    </div>
-  )}
-  {project.isNew && (
-    <div className="px-3 py-1.5 bg-white text-gray-800 rounded-lg text-xs font-bold border-2 border-gray-800 shadow-[4px_4px_0_0_rgba(0,0,0,1)] transition-all duration-300 hover:shadow-[2px_2px_0_0_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1">
-      New
-    </div>
-  )}
-  {project.isTrending && (
-    <div className="px-3 py-1.5 bg-white text-gray-800 rounded-lg text-xs font-bold border-2 border-gray-800 shadow-[4px_4px_0_0_rgba(0,0,0,1)] transition-all duration-300 hover:shadow-[2px_2px_0_0_rgba(0,0,0,1)] hover:translate-x-1 hover:translate-y-1">
-      Trending
     </div>
   )}
 </div>

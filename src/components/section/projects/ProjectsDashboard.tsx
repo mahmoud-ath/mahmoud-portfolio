@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getAllProjects } from '../../../lib/api/projectsAPI';
 import { Project } from '../../../lib/types/Project_Section';
 import { useProjectFilter } from '../../../lib/hooks';
-import { PROJECT_CATEGORIES } from '../../../lib/data/projects/projectConfig';
+import { getCategoryMeta } from '../../../lib/data/projects/projectConfig';
 import ProjectFilters from './dashboard/ProjectFilters';
 import ProjectGrid from './dashboard/ProjectGrid';
 import ProjectList from './dashboard/ProjectList';
@@ -74,6 +74,12 @@ const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }
   const getCategoryCount = (category: string): number => {
     return projects.filter(p => p.category === category).length;
   };
+
+  // Categories are derived from the data so ones added in the admin show up here.
+  const categoryKeys = React.useMemo(
+    () => Array.from(new Set(projects.map(p => p.category))).filter(Boolean),
+    [projects],
+  );
 
 
 
@@ -183,7 +189,7 @@ const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }
                     >
                       All ({projects.length})
                     </button>
-                    {Object.entries(PROJECT_CATEGORIES).map(([key, category]) => {
+                    {categoryKeys.map((key) => {
                       const count = getCategoryCount(key);
                       const isSelected = selectedCategory === key;
                       return (
@@ -196,7 +202,7 @@ const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }
                               : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
                           }`}
                         >
-                          {category.label} ({count})
+                          {getCategoryMeta(key).label} ({count})
                         </button>
                       );
                     })}
@@ -238,7 +244,7 @@ const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }
                   Showing <span className="font-semibold text-gray-900 dark:text-gray-100">{categoryFilteredProjects.length}</span>
                   {selectedCategory && (
                     <span className="ml-2 px-2 py-0.5 bg-themeRed/10 text-themeRed text-xs rounded-lg">
-                      {Object.entries(PROJECT_CATEGORIES).find(([k]) => k === selectedCategory)?.[1]?.label || selectedCategory}
+                      {getCategoryMeta(selectedCategory).label}
                     </span>
                   )}
                   {selectedTag && (

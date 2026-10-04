@@ -74,6 +74,22 @@ export function toWebpFileName(fileName) {
   return `${normalizeImageBaseName(fileName)}.webp`;
 }
 
+/**
+ * Turn an uploaded file name into a safe, URL-friendly name.
+ * Keeps the (sanitized) extension so documents stay openable, and strips any
+ * path segments so a crafted name cannot escape the target directory.
+ */
+export function normalizeFileName(fileName) {
+  const parsed = parse(String(fileName || ''));
+  const baseName = normalizeImageBaseName(parsed.name);
+  const extension = parsed.ext
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, '')
+    .slice(0, 10);
+
+  return `${baseName}${extension}`;
+}
+
 export async function convertImageToWebp(fileBuffer) {
   return sharp(fileBuffer).webp({ quality: 82 }).toBuffer();
 }
@@ -91,10 +107,11 @@ export function saveUploadedFile(fileBuffer, fileName, projectId, slug, fileType
     mkdirSync(targetDir, { recursive: true });
   }
 
-  const filePath = join(targetDir, fileName);
+  const safeName = normalizeFileName(fileName);
+  const filePath = join(targetDir, safeName);
   writeFileSync(filePath, fileBuffer);
 
-  return `/Projects/${folder}/${subDir}/${fileName}`;
+  return `/Projects/${folder}/${subDir}/${safeName}`;
 }
 
 /**

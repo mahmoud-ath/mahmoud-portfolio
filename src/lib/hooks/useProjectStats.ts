@@ -4,8 +4,7 @@
  */
 
 import { useMemo } from 'react';
-import { Project, ProjectStats, ProjectCategory, ProjectTier } from '../types/Project_Section';
-import { CATEGORY_KEYS } from '../data/projects/projectConfig';
+import { Project, ProjectStats, ProjectCategory } from '../types/Project_Section';
 
 export const useProjectStats = (projects: Project[]): ProjectStats => {
   return useMemo(() => {
@@ -13,7 +12,6 @@ export const useProjectStats = (projects: Project[]): ProjectStats => {
       total: projects.length,
       featured: projects.filter(p => p.featured).length,
       byCategory: {} as Record<ProjectCategory, number>,
-      byTier: {} as Record<ProjectTier, number>,
       byStatus: {
         completed: projects.filter(p => p.completedAt).length,
         inProgress: projects.filter(p => !p.completedAt).length,
@@ -23,15 +21,10 @@ export const useProjectStats = (projects: Project[]): ProjectStats => {
       averageImpactScore: 0
     };
 
-    // Count by category
-    CATEGORY_KEYS.forEach(category => {
-      stats.byCategory[category] = projects.filter(p => p.category === category).length;
-    });
-
-    // Count by tier
-    (['flagship', 'major', 'standard', 'experimental'] as ProjectTier[]).forEach(tier => {
-      stats.byTier[tier] = projects.filter(p => p.tier === tier).length;
-    });
+    // Count by category (custom categories included)
+    for (const project of projects) {
+      stats.byCategory[project.category] = (stats.byCategory[project.category] || 0) + 1;
+    }
 
     // Calculate averages
     if (projects.length > 0) {

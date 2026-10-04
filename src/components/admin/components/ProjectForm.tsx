@@ -5,12 +5,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText, FolderOpen, GripVertical, Image as ImageIcon, Loader2, PlayCircle, RefreshCw, Save, Star, Trash2, Upload, X } from 'lucide-react';
-import { Project, ProjectCategory, ProjectTier, ProjectType, DifficultyLevel } from '../../../lib/types/Project_Section';
+import { Project, ProjectCategory, ProjectType, DifficultyLevel } from '../../../lib/types/Project_Section';
 import {
   getProjectFolderImages,
   getProjectImageFolders,
   ProjectImageFolder,
 } from '../../../lib/api/projectsAPI';
+import { getCategoryMeta } from '../../../lib/data/projects/projectConfig';
 
 interface ProjectFormProps {
   initialData?: Project;
@@ -18,6 +19,8 @@ interface ProjectFormProps {
   onCancel: () => void;
   loading?: boolean;
   mode: 'create' | 'edit';
+  /** Categories already used by other projects, offered alongside the presets. */
+  knownCategories?: string[];
 }
 
 type EditorTab = 'details' | 'media' | 'links' | 'advanced';
@@ -32,18 +35,24 @@ interface GalleryItem {
   error?: string;
 }
 
-const CATEGORY_OPTIONS: Array<{ value: ProjectCategory; label: string }> = [
+const CATEGORY_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'web-dev', label: 'Web Development' },
   { value: 'machine-learning', label: 'Machine Learning' },
   { value: 'data-analyst', label: 'Data Analysis' },
 ];
 
-const TIER_OPTIONS: Array<{ value: ProjectTier; label: string }> = [
-  { value: 'flagship', label: 'Flagship' },
-  { value: 'major', label: 'Major' },
-  { value: 'standard', label: 'Standard' },
-  { value: 'experimental', label: 'Experimental' },
-];
+/** Sentinel option value that reveals the "new category" input. */
+const CATEGORY_CUSTOM = '__custom__';
+
+/** "Data Engineering" → "data-engineering" */
+const toCategorySlug = (value: string) =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
 
 const PROJECT_TYPE_OPTIONS: Array<{ value: ProjectType; label: string }> = [
   { value: 'case-study', label: 'Case Study' },
@@ -71,6 +80,7 @@ const TAB_ITEMS: Array<{ value: EditorTab; label: string; description: string }>
 const ERROR_PRIORITY = [
   'title',
   'description',
+  'category',
   'image',
   'gallery',
   'videoInput',
@@ -89,7 +99,6 @@ const TAB_BY_FIELD: Record<string, EditorTab> = {
   title: 'details',
   description: 'details',
   category: 'details',
-  tier: 'details',
   projectType: 'details',
   tags: 'details',
   image: 'media',
@@ -155,12 +164,9 @@ const buildFormData = (source?: Project): Omit<Project, 'id'> => ({
   featured: source?.featured || false,
   links: source?.links || { github: '', demo: '', docs: '' },
   videos: source?.videos || [],
-  tier: source?.tier || 'standard',
   impactScore: source?.impactScore || 10,
   projectType: source?.projectType || 'personal',
   difficulty: source?.difficulty || 3,
-  isNew: source?.isNew || false,
-  isTrending: source?.isTrending || false,
   createdAt: source?.createdAt || new Date().toISOString().split('T')[0],
   completedAt: source?.completedAt || null,
 });
@@ -187,6 +193,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
   onCancel,
   loading = false,
   mode = 'create',
+  knownCategories = [],
 }) => {
   const initialGalleryItems = buildGalleryItems(initialData?.images || []);
 
@@ -213,6 +220,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
   const [docUploadError, setDocUploadError] = useState('');
   const [docFileLabel, setDocFileLabel] = useState(getFileNameFromPath(initialData?.links?.docs || ''));
   const [manualProjectId, setManualProjectId] = useState(initialData?.id || '');
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
   const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
   const [tagInput, setTagInput] = useState('');
   const [imageInput, setImageInput] = useState('');
@@ -238,6 +246,22 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
 
   /** Folder the current project writes to (id.slug). */
   const projectFolderName = `${manualProjectId || 'temp'}.${formData.slug || 'new-project'}`;
+
+  const categoryIsCustom =
+    !CATEGORY_OPTIONS.some(option => option.value === formData.category) &&
+    (customCategoryInput !== '' || formData.category === '');
+
+  /** Presets first, then any category already used by another project. */
+  const categoryOptions = useMemo(() => {
+    const extra = knownCategories.filter(
+      key => key && !CATEGORY_OPTIONS.some(option => option.value === key),
+    );
+
+    return [
+      ...CATEGORY_OPTIONS,
+      ...extra.map(key => ({ value: key, label: getCategoryMeta(key).label })),
+    ];
+  }, [knownCategories]);
 
   const statusLabel = useMemo(() => {
     if (saving) return 'Saving...';
@@ -291,6 +315,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
     setDocMode(initialData?.links?.docs && !isHttpUrl(initialData.links.docs) ? 'upload' : 'url');
     setDocFileLabel(getFileNameFromPath(initialData?.links?.docs || ''));
     setManualProjectId(initialData?.id || '');
+    setCustomCategoryInput('');
     setSlugTouched(Boolean(initialData?.slug));
     setTagInput('');
     setImageInput('');
@@ -351,14 +376,26 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
       uploadFormData.append('slug', formData.slug || 'new-project');
       uploadFormData.append('fileType', fileType);
 
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        body: uploadFormData,
-      });
+      let response: Response;
+      try {
+        response = await fetch('/api/upload', {
+          method: 'POST',
+          body: uploadFormData,
+        });
+      } catch {
+        // Network-level failure: server down, connection closed, or the request
+        // was aborted (e.g. a large file hitting the server's request timeout).
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+        throw new Error(
+          fileType === 'documentation'
+            ? `Upload failed for "${file.name}" (${sizeMb} MB). The server closed the connection — make sure it is running and try a smaller file if this repeats.`
+            : `Upload failed for "${file.name}". Make sure the API server is running, then try again.`,
+        );
+      }
 
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || 'Upload failed');
+        throw new Error(payload?.error || `Upload failed (${response.status})`);
       }
 
       const result = await response.json();
@@ -719,6 +756,7 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
 
     if (!formData.title.trim()) nextErrors.title = 'Title is required.';
     if (!formData.description.trim()) nextErrors.description = 'Description is required.';
+    if (!formData.category.trim()) nextErrors.category = 'Choose a category or type a new one.';
     if (!formData.image.trim()) {
       nextErrors.image = 'Cover image is required.';
     } else if (!isSafeFileValue(formData.image)) {
@@ -1008,30 +1046,50 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
                     id="category"
                     data-field="category"
                     name="category"
-                    value={formData.category}
-                    onChange={handleChange}
+                    value={categoryIsCustom ? CATEGORY_CUSTOM : formData.category}
+                    onChange={e => {
+                      const value = e.target.value;
+                      if (value === CATEGORY_CUSTOM) {
+                        setCustomCategoryInput('');
+                        setFormData(prev => ({ ...prev, category: '' }));
+                      } else {
+                        setCustomCategoryInput('');
+                        setFormData(prev => ({ ...prev, category: value }));
+                      }
+                      setErrors(prev => ({ ...prev, category: '' }));
+                      markDirty();
+                    }}
                     className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
                   >
-                    {CATEGORY_OPTIONS.map(option => (
+                    {categoryOptions.map(option => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
+                    <option value={CATEGORY_CUSTOM}>+ New category…</option>
                   </select>
-                </div>
 
-                <div className="space-y-2">
-                  <label htmlFor="tier" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Tier</label>
-                  <select
-                    id="tier"
-                    data-field="tier"
-                    name="tier"
-                    value={formData.tier}
-                    onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
-                  >
-                    {TIER_OPTIONS.map(option => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
+                  {categoryIsCustom && (
+                    <input
+                      type="text"
+                      value={customCategoryInput}
+                      onChange={e => {
+                        const raw = e.target.value;
+                        setCustomCategoryInput(raw);
+                        setFormData(prev => ({ ...prev, category: toCategorySlug(raw) }));
+                        setErrors(prev => ({ ...prev, category: '' }));
+                        markDirty();
+                      }}
+                      placeholder="e.g. Data Engineering"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-gray-900/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:focus:ring-white/20"
+                    />
+                  )}
+
+                  {formData.category && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Saved as <code className="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-950">{formData.category}</code>
+                      {categoryIsCustom && !customCategoryInput.trim() ? ' — type a name above.' : ''}
+                    </p>
+                  )}
+                  {errors.category && <p className="text-sm text-red-600 dark:text-red-400">{errors.category}</p>}
                 </div>
 
                 <div className="space-y-2 md:col-span-2">
@@ -1100,8 +1158,8 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
               </div>
 
               <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Status flags</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-300">Keep the high-signal flags in the same tab as the project details.</p>
+                <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-gray-500 dark:text-gray-400">Highlight</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-300">Feature a project to surface it first in the portfolio.</p>
                 <div className="space-y-3">
                   <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
                     <div>
@@ -1112,32 +1170,6 @@ export const ProjectForm: React.FC<ProjectFormProps> = ({
                       type="checkbox"
                       name="featured"
                       checked={formData.featured}
-                      onChange={handleCheckChange}
-                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">New</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Mark as recently added.</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      name="isNew"
-                      checked={formData.isNew}
-                      onChange={handleCheckChange}
-                      className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">Trending</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Surface the project in hot spots.</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      name="isTrending"
-                      checked={formData.isTrending}
                       onChange={handleCheckChange}
                       className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-500 dark:border-gray-700"
                     />

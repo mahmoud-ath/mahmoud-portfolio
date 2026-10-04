@@ -108,17 +108,6 @@ export const groupProjectsByCategory = (projects: Project[]): Record<string, Pro
 };
 
 /**
- * Get trending projects
- * Returns projects marked as trending
- */
-export const getTrendingProjects = (projects: Project[], limit: number = 3): Project[] => {
-  return projects
-    .filter(p => p.isTrending)
-    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-    .slice(0, limit);
-};
-
-/**
  * Get featured projects
  * Returns featured projects sorted by impact
  */
@@ -126,17 +115,6 @@ export const getFeaturedProjects = (projects: Project[]): Project[] => {
   return projects
     .filter(p => p.featured)
     .sort((a, b) => b.impactScore - a.impactScore);
-};
-
-/**
- * Get new projects
- * Returns projects marked as new
- */
-export const getNewProjects = (projects: Project[], limit: number = 3): Project[] => {
-  return projects
-    .filter(p => p.isNew)
-    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-    .slice(0, limit);
 };
 
 /**
@@ -174,14 +152,6 @@ export const searchProjects = (projects: Project[], query: string): Project[] =>
     project.tags.some(tag => tag.toLowerCase().includes(searchTerm)) ||
     project.category.toLowerCase().includes(searchTerm)
   );
-};
-
-/**
- * Get projects by tier
- * Returns projects filtered by tier level
- */
-export const getProjectsByTier = (projects: Project[], tier: string): Project[] => {
-  return projects.filter(p => p.tier === tier);
 };
 
 /**

@@ -6,7 +6,7 @@ import rehypeKatex from 'rehype-katex';
 import { getAllProjects } from '../../../lib/api/projectsAPI';
 import { getProjectBySlug, getProjectDuration, getReadingTime } from '../../../lib/utils/projectUtils';
 import { Project } from '../../../lib/types/Project_Section';
-import { PROJECT_CATEGORIES, PROJECT_TIERS, PROJECT_TYPES } from '../../../lib/data/projects/projectConfig';
+import { getCategoryMeta, PROJECT_TYPES } from '../../../lib/data/projects/projectConfig';
 import ProjectHeader from './detail/ProjectHeader';
 import SimilarProjects from './detail/SimilarProjects';
 import { ExternalLink, Github, Target, Zap, Clock, Image, X, ChevronLeft, ChevronRight, BookOpen, ZoomIn } from 'lucide-react';
@@ -103,11 +103,8 @@ const ProjectDetail: React.FC<ProjectDetailProps> = ({ slug, onBack, onProjectSe
     );
   }
 
-  const category = project.category as keyof typeof PROJECT_CATEGORIES;
-  const tier = project.tier as keyof typeof PROJECT_TIERS;
   const projectType = project.projectType as keyof typeof PROJECT_TYPES;
-  const catInfo = PROJECT_CATEGORIES[category];
-  const tierInfo = PROJECT_TIERS[tier];
+  const catInfo = getCategoryMeta(project.category);
   const typeInfo = PROJECT_TYPES[projectType];
   const duration = getProjectDuration(project.createdAt, project.completedAt);
   const readingTime = getReadingTime(project.description);
@@ -253,7 +250,7 @@ const scrollToTop = () => {
                 <p className="text-xs text-gray-500">{project.createdAt} → {project.completedAt || 'Ongoing'}</p>
               </div>
 
-              {/* Category / Tier / Type / Status Grid */}
+              {/* Category / Type / Status Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
                   <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Category</p>
@@ -264,12 +261,12 @@ const scrollToTop = () => {
                   <p className="text-sm font-bold text-green-600 dark:text-green-400">{project.completedAt ? 'Completed' : 'In Progress'}</p>
                 </div>
                 <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Tier</p>
-                  <p className="text-sm font-bold text-themeRed capitalize">{project.tier}</p>
-                </div>
-                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
                   <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Type</p>
                   <p className="text-sm font-bold text-gray-900 dark:text-gray-100">{typeInfo?.label || project.projectType}</p>
+                </div>
+                <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Impact</p>
+                  <p className="text-sm font-bold text-themeRed">{project.impactScore}/20</p>
                 </div>
               </div>
             </div>

@@ -3,12 +3,17 @@
  * Complete TypeScript interfaces for project management
  */
 
-export type ProjectTier = 'flagship' | 'major' | 'standard' | 'experimental';
-export type ProjectCategory = 'web-dev' | 'machine-learning' | 'data-analyst';
 export type ProjectType = 'case-study' | 'client' | 'personal' | 'Academic'| 'Hackathon';
 export type DifficultyLevel = 1 | 2 | 3 | 4 | 5;
 export type ViewMode = 'grid' | 'list';
 export type SortOption = 'date-newest' | 'date-oldest' | 'name-asc' | 'name-desc' | 'impact-high' | 'impact-low';
+
+/**
+ * Categories that ship with the portfolio. Categories added from the admin are
+ * free-form slugs, so `ProjectCategory` is deliberately a plain string.
+ */
+export type ProjectCategoryPreset = 'web-dev' | 'machine-learning' | 'data-analyst';
+export type ProjectCategory = string;
 
 /**
  * Main Project Interface
@@ -31,16 +36,13 @@ export interface Project {
     docs?: string;
   };
   
-  // Hierarchy & Tier
-  tier: ProjectTier;
+  // Metrics
   impactScore: number; // 1-20 scale
   projectType: ProjectType;
   difficulty: DifficultyLevel; // 1-5 scale
 
-  // Status Flags
+  // Status
   featured: boolean;
-  isNew: boolean;
-  isTrending: boolean;
   selected?: boolean; // User's selected/favorite project
 
   // Metadata (for sorting & filtering)
@@ -56,7 +58,6 @@ export interface ProjectStats {
   total: number;
   featured: number;
   byCategory: Record<ProjectCategory, number>;
-  byTier: Record<ProjectTier, number>;
   byStatus: {
     completed: number;
     inProgress: number;
@@ -73,11 +74,9 @@ export interface ProjectStats {
 export interface FilterState {
   searchQuery: string;
   categories: ProjectCategory[];
-  tiers: ProjectTier[];
   projectTypes: ProjectType[];
   difficultyRange: [number, number];
   showFeaturedOnly: boolean;
-  showNewOnly: boolean;
   sortBy: SortOption;
   viewMode: ViewMode;
 }

@@ -25,6 +25,13 @@ const PORT = 3001;
 Bun.serve({
   port: PORT,
 
+  // Document uploads (PDFs, decks, datasets) can take longer than Bun's default
+  // 10s request timeout while the multipart body is being read, which surfaced as
+  // "request timed out after 10 seconds" + AbortError on the client.
+  // Bun caps idleTimeout at 255 seconds.
+  idleTimeout: 120,
+  maxRequestBodySize: 256 * 1024 * 1024, // 256 MB
+
   async fetch(req) {
     // 1. Preflight
     const preflight = handlePreflight(req);
