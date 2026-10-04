@@ -499,7 +499,7 @@
       "/Projects/11.alghaarib-portfolio-creative-portfolio-with-local-cms/images/alghaarib4.webp",
       "/Projects/11.alghaarib-portfolio-creative-portfolio-with-local-cms/images/alghaarib5.webp"
     ],
-    "featured": true,
+    "featured": false,
     "links": {
       "github": "https://github.com/mahmoud-ath/alghaarib",
       "demo": "https://alghaarib.vercel.app/",
@@ -1014,5 +1014,53 @@
     "createdAt": "2026-10-02",
     "completedAt": "2026-09-01",
     "id": "20"
+  },
+  {
+    "slug": "moroccan-legal-rag-multilingual-legal-assistant",
+    "title": "Moroccan Legal RAG: Multilingual Legal Assistant",
+    "description": "## Overview\n\nMoroccan Legal RAG is an NLP project for retrieving Moroccan legal articles and answering questions using source-grounded generation. It combines document extraction, Arabic text preprocessing, multilingual embeddings, semantic search, lexical retrieval, and a web interface.\n\nDeveloped by Mahmoud El Gharib, Ezzoubair ZARQI, Mohamed EL ATTAR, Yousra AMAMI, and Kaouthar HAMDAN under the supervision of Pr. Ikram BENABDELOUAHAB at FST Tangier, as part of the Master in Artificial Intelligence & Data Science, 2025–2026.\n\n---\n\n## The Problem\n\nMoroccan legal information is distributed across documents and portals, including scanned Arabic PDFs. Formal legal language, OCR errors, and differences between Modern Standard Arabic and Moroccan Darija make relevant articles difficult to retrieve.\n\nKeyword search alone struggles when a question uses everyday wording or a different language from the source text. Generated answers also need references that users can inspect.\n\n---\n\n## The Solution\n\nThe project transforms legal PDFs into structured articles, normalizes Arabic text, generates multilingual embeddings, and indexes the corpus in PostgreSQL with pgvector.\n\nA retrieval layer supports dense search, BM25, weighted hybrid retrieval, and Reciprocal Rank Fusion (RRF). Retrieved passages are supplied to a language model to generate an answer with legal source references.\n\nThe report documents a corpus of 2,357 articles across seven legal domains and experiments with Arabic, Darija, French, and English queries.\n\n---\n\n## Core Features\n\n- Legal PDF ingestion and batch processing\n- Page rendering with PyMuPDF and Arabic OCR with EasyOCR\n- Vision-language-assisted OCR correction in the documented extraction pipeline\n- Structural cleaning and Arabic character normalization\n- Article-level segmentation with hierarchical legal metadata\n- Multilingual query embeddings\n- PostgreSQL and pgvector storage with HNSW indexing\n- Dense cosine-similarity retrieval\n- BM25 retrieval with specialized Arabic tokenization\n- Weighted hybrid search and Reciprocal Rank Fusion\n- Generated answers with article references and retrieved passages\n- Retrieval scores exposed in the conversation interface\n- FastAPI REST services\n- SvelteKit web interface with Tailwind CSS\n- Textual terminal interface and batch CLI scripts\n- Docker Compose packaging\n- Quantized GGUF language-model serving through llama.cpp\n- Embedding, retrieval, and end-to-end RAG benchmarks\n\n---\n\n## Architecture\n\nThe ingestion pipeline renders scanned PDF pages, extracts Arabic text with OCR, applies correction and cleaning, normalizes text, and parses article boundaries and metadata.\n\nThe indexing layer embeds articles and stores vectors alongside legal text in PostgreSQL. The retrieval layer searches the indexed corpus and assembles context for generation.\n\nThe reported embedding configuration uses multilingual E5-large with 1,024-dimensional vectors. The report also describes an E5-base fallback with 768 dimensions; using a different embedding space requires a compatible index and re-embedding strategy rather than an interchangeable query vector.\n\nThe backend uses Python and FastAPI. Interfaces include SvelteKit, Tailwind CSS, Textual, and CLI scripts. Docker Compose packages the API, web application, PostgreSQL/pgvector, and database administration services.\n\nThe experimental setup serves embedding and generation models through Google Colab and Cloudflare Tunnel. This is a prototyping configuration rather than evidence of a fully local production deployment.\n\n---\n\n## Challenges\n\nKey challenges included scanned-document quality, preserving article structure, normalizing Arabic without losing meaning, distinguishing closely related legal provisions, and matching Darija questions to formal Arabic documents.\n\nThe evaluation also exposed a non-operational lexical retrieval channel and inconsistent domain labels. Network overhead from remote model services contributed substantially to end-to-end latency.\n\n---\n\n## Results\n\n### Embedding Benchmark\n\nThe detailed benchmark evaluates five models using 65 query variants against a controlled corpus of 26 articles across five domains.\n\n| Model | Precision@1 | MRR | Domain accuracy |\n| --- | --- | --- | --- |\n| E5-large | 0.72 | 0.81 | 0.89 |\n| BGE-M3 | 0.69 | 0.78 | 0.85 |\n| LaBSE | 0.61 | 0.70 | 0.78 |\n| E5-base | 0.58 | 0.67 | 0.74 |\n| Multilingual MPNet | 0.52 | 0.61 | 0.68 |\n\nE5-large led in this table. Its Precision@1 was 0.91 for formal Arabic, 0.65 for Darija, 0.78 for French-to-Arabic queries, and 0.81 for English-to-Arabic queries. The Arabic-to-Darija gap is 26 percentage points.\n\n### End-to-End RAG Benchmark\n\nThe report evaluates three strategies on 32 questions against the full corpus:\n\n| Metric | Dense | RRF | BM25 |\n| --- | --- | --- | --- |\n| Precision@5 | 0.156 | 0.156 | 0.000 |\n| Recall@5 | 0.568 | 0.594 | 0.000 |\n| MRR@5 | 0.565 | 0.458 | 0.000 |\n| NDCG@5 | 0.567 | 0.474 | 0.000 |\n| Hit@5 | 0.656 | 0.688 | 0.000 |\n| Answer relevance | 0.422 | 0.405 | 0.000 |\n| Faithfulness proxy | 0.221 | 0.219 | 0.000 |\n| Answer correctness proxy | 0.265 | 0.252 | 0.000 |\n\nRRF recorded higher Hit@5 and Recall@5, while dense retrieval recorded higher ranking and answer-proxy scores. BM25 returned no results in this evaluated configuration. The report describes an Arabic tokenizer correction and pending re-evaluation, so these results do not establish the advantage of a functioning dense-plus-lexical fusion.\n\nThe reported pipeline latency is approximately 12 seconds per question, with substantial embedding-tunnel and generation overhead. These timings are specific to the experimental setup.\n\nThe report contains conflicting summaries, including a different embedding winner in the implementation chapter. This description follows the detailed experimental tables. Faithfulness and answer-correctness scores are automated proxies, not verified legal accuracy. Low lexical overlap can reflect paraphrasing or unsupported content; human review is needed to distinguish them.\n\n---\n\n## What I Learned\n\n- Building a RAG pipeline for a specialized Arabic corpus\n- Extracting structured legal articles from scanned PDFs\n- Normalizing Arabic text and handling OCR artifacts\n- Evaluating multilingual embeddings with difficult distractors\n- Comparing formal Arabic, Darija, and cross-language retrieval\n- Implementing vector search with PostgreSQL and pgvector\n- Combining semantic and lexical retrieval strategies\n- Presenting retrieved sources alongside generated answers\n- Separating retrieval metrics from answer-quality evaluation\n- Diagnosing failed retrieval channels and taxonomy mismatches\n- Recognizing latency and indexing constraints in remote-model prototypes\n\n---\n\n## Limitations and Next Steps\n\nRe-evaluate BM25 and hybrid retrieval after the tokenizer correction, reconcile benchmark artifacts, and fix legal-domain labels. Validate embedding/index compatibility when switching models.\n\nExpand and update the legal corpus, improve scan preprocessing, evaluate answers and citations with legal experts, and measure performance over a larger question set. Reduce remote-service overhead and strengthen conversational context handling.\n\nThe project demonstrates legal information retrieval and question answering; the report does not establish professionally validated legal advice, complete legislative coverage, or guaranteed factual correctness.",
+    "category": "data-analyst",
+    "tags": [
+      "NLP",
+      "RAG",
+      "Arabic NLP",
+      "Moroccan Darija",
+      "Legal AI",
+      "Multilingual Embeddings",
+      "Semantic Search",
+      "Hybrid Retrieval",
+      "pgvector",
+      "FastAPI",
+      "SvelteKit",
+      "OCR",
+      "Docker"
+    ],
+    "image": "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/home-page.webp",
+    "images": [
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/conversation-history.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/conversation-interface.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/document-upload-processing-1.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/document-upload-processing-2.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/home-page.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/knowledge-base-explorer-1.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/knowledge-base-explorer-2.webp",
+      "/Projects/21.moroccan-legal-rag-multilingual-legal-assistant/images/knowledge-base-management.webp"
+    ],
+    "featured": true,
+    "links": {
+      "github": "https://github.com/mahmoud-ath/Moroccan-Legal-RAG",
+      "demo": "",
+      "docs": ""
+    },
+    "videos": [],
+    "tier": "flagship",
+    "impactScore": 16,
+    "projectType": "Academic",
+    "difficulty": 5,
+    "isNew": true,
+    "isTrending": false,
+    "createdAt": "2026-10-02",
+    "completedAt": null,
+    "id": "21"
   }
 ]
