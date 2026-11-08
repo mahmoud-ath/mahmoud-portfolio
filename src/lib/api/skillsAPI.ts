@@ -6,8 +6,7 @@
 
 import { SkillItem } from '../types/Skills_Section';
 import { FALLBACK_SKILLS } from '../data/skills';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
+import { API_BASE_URL } from './client';
 
 /**
  * Load skills via the API, falling back to the static JSON file

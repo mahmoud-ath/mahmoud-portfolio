@@ -5,8 +5,7 @@
  */
 
 import { Project } from '../types/Project_Section';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
+import { API_BASE_URL } from './client';
 
 /**
  * Load projects from JSON file via API

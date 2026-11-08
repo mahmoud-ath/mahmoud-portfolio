@@ -4,8 +4,7 @@
  */
 
 import { BlogPost } from '../data/blogs';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
+import { API_BASE_URL } from './client';
 
 export async function getAllBlogs(): Promise<BlogPost[]> {
   try {

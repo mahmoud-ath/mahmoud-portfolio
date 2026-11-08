@@ -16,8 +16,7 @@ import {
   educationData,
   experienceData,
 } from '../data/Experience';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
+import { API_BASE_URL } from './client';
 
 export type JourneyType = TabType;
 export type JourneyItem = Experience | Education | Certification;
