@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "katex/dist/katex.min.css";
+@import "./styles/fonts.css";
 
 @plugin "tailwindcss-animate";
 
@@ -50,9 +51,9 @@
   --color-themeRed: #3fb950;
   --color-themeGreen: #3fb950;
 
-  /* Fonts */
-  --font-sans: 'Quicksand', 'sans-serif';
-  --font-heading: 'Montserrat', 'sans-serif';
+  /* Fonts — self-hosted (public/fonts), see src/styles/fonts.css */
+  --font-sans: 'Quicksand', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Montserrat', 'Quicksand', ui-sans-serif, system-ui, sans-serif;
 
   /* GitHub Dark Theme */
   --color-github-canvas: #0d1117;

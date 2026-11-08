@@ -47,16 +47,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.svg" />
     
-    <!-- DNS Prefetch -->
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-    
-    <!-- Google Fonts with font-display: optional to prevent CLS -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700;900&family=Quicksand:wght@300;400;500;600;700&display=optional">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700;900&family=Quicksand:wght@300;400;500;600;700&display=optional" rel="stylesheet" media="print" onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700;900&family=Quicksand:wght@300;400;500;600;700&display=optional" rel="stylesheet"></noscript>
+    <!-- Self-hosted fonts (public/fonts) — identical rendering in every browser -->
+    <link rel="preload" href="/fonts/quicksand-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
     
     <!-- Preload LCP hero image -->
     <link rel="preload" as="image" href="/General/mahmoud-profile.webp" fetchpriority="high">
@@ -67,7 +60,7 @@
         background-color: #F8F6F6;
         overflow-x: hidden;
         margin: 0;
-        font-family: 'Quicksand', 'Montserrat', sans-serif;
+        font-family: 'Quicksand', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
       }
       .dark body, body.dark { background-color: #0d1117; }
       :root { color-scheme: dark light; }
@@ -90,9 +83,6 @@
       body.before-ready { opacity: 0; }
       body.ready { opacity: 1; transition: opacity 0.15s; }
     </style>
-    
-    <link rel="stylesheet" href="/index.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="/index.css"></noscript>
   </head>
 
   <body>
