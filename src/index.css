@@ -186,6 +186,57 @@
   --color-themeLight: #0d1117;
 }
 
+/* ── Native form controls ──────────────────────────────────────
+   Tailwind's preflight sets `color: inherit` on form controls, so a
+   `dark:text-white` <select> painted faint white text onto the browser's
+   default light popup (the "light blue" option list).
+
+   `color-scheme` makes the browser draw the native popup / date picker with
+   the matching palette, and the explicit option colours guarantee a readable
+   contrast even where `color-scheme` is ignored. */
+select,
+input[type='date'],
+input[type='datetime-local'],
+input[type='time'],
+input[type='month'],
+input[type='week'] {
+  color-scheme: light;
+}
+
+.dark select,
+.dark input[type='date'],
+.dark input[type='datetime-local'],
+.dark input[type='time'],
+.dark input[type='month'],
+.dark input[type='week'] {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: #ffffff;
+  color: #111827;
+}
+
+.dark select option,
+.dark select optgroup {
+  background-color: var(--card, #161b22);
+  color: var(--card-foreground, #e6edf3);
+}
+
+/* Keep the highlighted option readable too. */
+select option:checked,
+select option:hover {
+  background-color: #e5e7eb;
+  color: #111827;
+}
+
+.dark select option:checked,
+.dark select option:hover {
+  background-color: var(--accent, #21262d);
+  color: var(--accent-foreground, #e6edf3);
+}
+
 /* ── Original Dark Theme (alternative) ──────────────────── */
 .dark.theme-original {
   --background: oklch(0.145 0 0);
