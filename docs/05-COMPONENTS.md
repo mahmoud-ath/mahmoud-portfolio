@@ -43,11 +43,25 @@
 ## Admin (`src/components/admin/`)
 | Component | File | Purpose |
 |---|---|---|
-| `pages/AdminPage.tsx` | Admin page wrapper (tabbed: Projects / Blogs) |
+| `pages/AdminPage.tsx` | Admin page wrapper (auth gate) |
+| `config/adminTabs.tsx` | Tab registry — sidebar, headers and URL parsing read from here |
+| `lib/exportDatasets.ts` | Export dataset registry (labels, file names, counts, selectors) |
+| `lib/export.ts` | Client-side JSON export (bundle / per-collection) |
+| `lib/stats.ts` | Derived overview statistics + content health checks |
+| `hooks/useAdminCollections.ts` | Shared snapshot of all collections + `refresh()` |
+| `hooks/useAdminNotices.ts` | Toast/alert queue |
+| `components/AdminDashboard.tsx` | Dashboard shell: URL tabs, CRUD actions, composition |
+| `components/AdminSidebar.tsx` | Grouped tab navigation with record-count badges |
+| `components/ui/*` | Shared primitives (button, panel, alert, stat card, select, search…) |
+| `sections/OverviewSection.tsx` | Overview tab (stats, distributions, health, latest) |
+| `sections/ProjectsSection.tsx` | Projects tab (table + filters) |
+| `sections/BlogsSection.tsx` | Blog posts tab (table + filters) |
+| `sections/ExportSection.tsx` | Export & data tab (selection, options, import) |
 | `components/AdminLogin.tsx` | Password login |
-| `components/AdminDashboard.tsx` | Project CRUD dashboard |
 | `components/ProjectForm.tsx` | Create/edit project form |
 | `components/BlogForm.tsx` | Create/edit blog post form |
+| `components/SkillsManager.tsx` | Skills CRUD + reordering + icons |
+| `components/JourneyManager.tsx` | Experience / education / certifications CRUD |
 
 ## Effects (`src/components/effect-animation/`)
 | Component | File | Purpose |

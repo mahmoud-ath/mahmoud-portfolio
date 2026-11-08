@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import AdminModal from './AdminModal';
+import { importJsonFile } from '../../../lib/api/importAPI';
 import {
   createSkill,
   deleteSkill,
@@ -39,8 +40,6 @@ import {
   getAutoIcon,
   resolveSkillIcon,
 } from '../../../lib/utils/iconify';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
 interface SkillFormState {
   category: string;
@@ -64,9 +63,17 @@ const proficiencyStyles = (level: string) => {
   return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200';
 };
 
-const SkillsManager: React.FC = () => {
+export interface SkillsManagerProps {
+  /** Called after the list is reloaded so the dashboard shell can refresh its snapshot. */
+  onDataChanged?: () => void;
+}
+
+const SkillsManager: React.FC<SkillsManagerProps> = ({ onDataChanged }) => {
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const iconFileInputRef = useRef<HTMLInputElement>(null);
+  // The first load mirrors the shell's own initial fetch — only later reloads
+  // (i.e. after a mutation) need to notify it.
+  const initialLoadRef = useRef(true);
 
   const [skills, setSkills] = useState<SkillItem[]>(FALLBACK_SKILLS);
   const [loading, setLoading] = useState(true);
@@ -100,6 +107,8 @@ const SkillsManager: React.FC = () => {
     try {
       const data = await getAllSkills();
       setSkills(data);
+      if (initialLoadRef.current) initialLoadRef.current = false;
+      else onDataChanged?.();
     } catch {
       setError('Failed to load skills');
     } finally {
@@ -303,21 +312,7 @@ const SkillsManager: React.FC = () => {
     setError(null);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('target', 'skills');
-
-      const response = await fetch(`${API_BASE_URL}/import/json`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || 'Failed to import JSON');
-      }
-
-      const result = await response.json();
+      const result = await importJsonFile(file, 'skills');
       setSuccess(`Imported ${result.importedCount} skills`);
       await loadSkills();
     } catch (err) {

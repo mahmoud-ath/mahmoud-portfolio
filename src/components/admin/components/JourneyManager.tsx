@@ -21,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import AdminModal from './AdminModal';
+import { importJsonFile } from '../../../lib/api/importAPI';
 import {
   createJourneyItem,
   deleteJourneyItem,
@@ -33,8 +34,6 @@ import {
   uploadCertificationImage,
 } from '../../../lib/api/journeyAPI';
 import { Certification, Education, Experience } from '../../../lib/types/Experience_Section';
-
-const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
 type FormState = Record<string, string>;
 
@@ -162,10 +161,16 @@ const inputClass =
   'w-full rounded-xl border border-gray-200 bg-transparent px-3 py-2.5 text-sm outline-none focus:border-gray-400 dark:border-gray-800 dark:focus:border-gray-600';
 const labelClass = 'mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200';
 
-const JourneyManager: React.FC = () => {
+export interface JourneyManagerProps {
+  /** Called after the journey document is reloaded so the shell can refresh its snapshot. */
+  onDataChanged?: () => void;
+}
+
+const JourneyManager: React.FC<JourneyManagerProps> = ({ onDataChanged }) => {
   const jsonFileInputRef = useRef<HTMLInputElement>(null);
   const badgeInputRef = useRef<HTMLInputElement>(null);
   const credentialInputRef = useRef<HTMLInputElement>(null);
+  const initialLoadRef = useRef(true);
 
   const [journey, setJourney] = useState<JourneyData>(JOURNEY_FALLBACK);
   const [activeType, setActiveType] = useState<JourneyType>('experience');
@@ -199,6 +204,8 @@ const JourneyManager: React.FC = () => {
     setError(null);
     try {
       setJourney(await getJourney());
+      if (initialLoadRef.current) initialLoadRef.current = false;
+      else onDataChanged?.();
     } catch {
       setError('Failed to load journey data');
     } finally {
@@ -397,21 +404,7 @@ const JourneyManager: React.FC = () => {
     setError(null);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('target', 'journey');
-
-      const response = await fetch(`${API_BASE_URL}/import/json`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error || 'Failed to import JSON');
-      }
-
-      const result = await response.json();
+      const result = await importJsonFile(file, 'journey');
       setSuccess(`Imported ${result.importedCount} journey entries`);
       await loadJourney();
     } catch (err) {
