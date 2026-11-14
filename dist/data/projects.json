@@ -999,5 +999,51 @@
     "createdAt": "2026-10-02",
     "completedAt": null,
     "id": "21"
+  },
+  {
+    "slug": "club-rowad-website",
+    "title": "Club Rowad — Arabic Cultural Club Website",
+    "description": "## Overview\n\nClub Rowad is an Arabic-first website designed and developed for a cultural student club based at the university residence in Tangier, Morocco. The project aims to establish a distinctive digital identity for the club and present its activities, cultural initiatives, and intellectual contributions through an immersive and accessible web experience.\n\nThe website features a fully native right-to-left (RTL) interface, custom visual identity, editorial layouts, interactive galleries, and dedicated pages for individual club activities.\n\nDeveloped by Mahmoud El Gharib.\n\n---\n\n## The Challenge\n\nCreating an engaging digital experience for an Arabic-speaking cultural organization requires more than translating an existing website. Arabic typography, right-to-left navigation, content hierarchy, and visual composition must be considered from the beginning.\n\nThe challenge was to build a website that reflects the club's cultural identity while providing a modern, intuitive, responsive, and accessible experience across devices.\n\n---\n\n## The Solution\n\nDeveloped a custom website using React, Vite, and TypeScript, with a centralized CSS-variable design system and lightweight custom interactions.\n\nThe experience combines editorial-inspired layouts, Arabic typography, carefully designed visual motifs, and subtle animations to communicate the club's identity and showcase its cultural activities.\n\nContent is managed through structured TypeScript data files, allowing the club's activities, gallery, and informational sections to be updated without modifying the UI components.\n\n---\n\n## Core Features\n\n- Fully Arabic interface with native RTL layout and navigation\n- Custom visual identity and centralized CSS design system\n- Responsive layouts optimized for mobile, tablet, and desktop\n- Interactive hero section with cinematic background video\n- Curved draggable gallery with pointer-based inertia\n- Dedicated activity pages with individual URLs\n- Horizontal expandable activity accordion\n- Editorial-style visual gallery and memory mosaic\n- Cultural initiatives and club presentation sections\n- Khibra Podcast introduction and external channel links\n- Reusable components and centralized content management\n- Custom Arabic typography using self-hosted Tajawal fonts\n- Accessible mobile navigation and keyboard interactions\n- Reduced-motion support through prefers-reduced-motion\n- SEO metadata, semantic HTML, and structured JSON-LD\n- Lightweight client-side routing without an additional router dependency\n\n---\n\n## Architecture\n\nThe application follows a component-based React architecture using TypeScript and Vite.\n\nThe codebase separates application routing, reusable UI components, page layouts, content data, hooks, and styling.\n\nVisitor-facing content is centralized in structured TypeScript files, including club information, activities, activity details, and media records. This separation makes content updates straightforward and keeps presentation components independent of the underlying data.\n\nThe visual system uses shared CSS variables for colors, typography, spacing, borders, and motion. Component styles consume these shared tokens to maintain consistency across the entire website.\n\nCustom interactions are implemented using native CSS, JavaScript, requestAnimationFrame, and lightweight inline SVG rather than relying on large animation libraries.\n\nThe application produces a static production build that can be deployed to Vercel or other static hosting platforms.\n\n---\n\n## Technical Challenges\n\n- Implementing a complete RTL experience rather than simply reversing an LTR interface\n- Maintaining correct Arabic typography and text shaping during animated heading reveals\n- Building an interactive draggable gallery with pointer inertia and smooth animation\n- Designing reusable activity pages with dynamic content and alternating layouts\n- Maintaining consistent styling through a centralized design system\n- Implementing accessible keyboard navigation and mobile menu interactions\n- Respecting reduced-motion accessibility preferences\n- Optimizing responsive layouts across different screen sizes\n- Designing content structures that avoid inventing undocumented club history or activities\n\n---\n\n## Accessibility & Quality\n\nThe website incorporates semantic HTML, accessible navigation landmarks, visible focus indicators, keyboard interactions, and reduced-motion support.\n\nThe implementation was checked at viewport widths of 390px, 768px, 1024px, and 1440px, with no horizontal overflow or console errors reported during development.\n\nColor contrast was evaluated against WCAG AA requirements, with documented passing contrast ratios for the main interface color combinations.\n\nA headless Chromium script was used for development checks. No automated test suite is currently included in the repository.\n\n---\n\n## What I Learned\n\n- Building production-oriented React applications with TypeScript and Vite\n- Designing a reusable CSS-variable design system\n- Developing native Arabic RTL interfaces\n- Creating custom interactive animations without animation libraries\n- Implementing lightweight client-side routing\n- Structuring content-driven applications using centralized data files\n- Improving accessibility and keyboard navigation\n- Building responsive editorial-style interfaces\n- Balancing visual design, performance, and maintainability\n- Working with SEO metadata and static website deployment\n\n---\n\n## Future Improvements\n\n- Integrate verified club photography and documentary media\n- Replace the provisional brand mark with the official logo artwork\n- Add a structured archive of documented club activities and events\n- Introduce podcast episode pages with guest information and media\n- Add a verified membership and registration system\n- Improve content management for non-technical club administrators\n- Add a custom production domain and social sharing assets\n\nThe project currently focuses on the public-facing website and does not implement authentication, a backend CMS, or a membership management system.",
+    "category": "web-dev",
+    "tags": [
+      "React",
+      "TypeScript",
+      "Vite",
+      "Frontend Development",
+      "UI/UX Design",
+      "Arabic RTL",
+      "Responsive Design",
+      "CSS Architecture",
+      "Design Systems",
+      "Web Accessibility",
+      "SEO",
+      "SVG",
+      "Web Animation",
+      "Vercel"
+    ],
+    "image": "/Projects/22.club-rowad-website/images/rowad1.webp",
+    "images": [
+      "/Projects/22.club-rowad-website/images/rowad1.webp",
+      "/Projects/22.club-rowad-website/images/rowad2.webp",
+      "/Projects/22.club-rowad-website/images/rowad3.webp",
+      "/Projects/22.club-rowad-website/images/rowad4.webp",
+      "/Projects/22.club-rowad-website/images/rowad5.webp",
+      "/Projects/22.club-rowad-website/images/rowad6.webp",
+      "/Projects/22.club-rowad-website/images/rowad7.webp",
+      "/Projects/22.club-rowad-website/images/rowad8.webp"
+    ],
+    "featured": true,
+    "links": {
+      "github": "https://github.com/mahmoud-ath/CLUB_ROWAD_WEBSITE",
+      "demo": "https://club-rowad.vercel.app/",
+      "docs": ""
+    },
+    "videos": [],
+    "impactScore": 15,
+    "projectType": "client",
+    "difficulty": 4,
+    "createdAt": "2026-10-14",
+    "completedAt": "2026-11-12",
+    "id": "22"
   }
 ]
