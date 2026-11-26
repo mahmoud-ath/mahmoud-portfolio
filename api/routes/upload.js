@@ -3,7 +3,7 @@
  * Handles file uploads for projects, blogs, skill icons and certifications.
  */
 
-import { join } from 'path';
+import { join, extname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { json, error } from '../middleware/cors.js';
@@ -98,6 +98,73 @@ async function handleBlogUpload(req) {
 
 /** Largest accepted skill icon size. */
 const MAX_ICON_BYTES = 1024 * 1024; // 1 MB
+
+/** Largest accepted blog document (paper, deck, dataset). */
+const MAX_BLOG_DOCUMENT_BYTES = 32 * 1024 * 1024; // 32 MB
+
+/** Extensions accepted for a blog document attachment. */
+const BLOG_DOCUMENT_EXTENSIONS = new Set([
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.ppt',
+  '.pptx',
+  '.xls',
+  '.xlsx',
+  '.csv',
+  '.md',
+  '.txt',
+  '.ipynb',
+]);
+
+/**
+ * POST /api/upload/blog-document — Upload the document attached to a blog post.
+ * Stored as `public/blog/documents/{slug}{ext}` so a re-upload replaces it.
+ */
+async function handleBlogDocumentUpload(req) {
+  const formData = await readFormData(req);
+  if (!formData) return error(UPLOAD_READ_ERROR, 408);
+
+  const file = formData.get('file');
+  const slug = slugifyIconName(formData.get('slug') || 'new-post');
+
+  if (!file) {
+    return error('No file provided', 400);
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (buffer.byteLength > MAX_BLOG_DOCUMENT_BYTES) {
+    return error('This document is larger than 32 MB. Please compress it and try again.', 413);
+  }
+
+  const extension = extname(String(file.name || '')).toLowerCase().replace(/[^a-z0-9.]/g, '');
+
+  if (!BLOG_DOCUMENT_EXTENSIONS.has(extension)) {
+    return error(
+      'Unsupported document type. Use PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, CSV, MD, TXT or IPYNB.',
+      400
+    );
+  }
+
+  const docsDir = join(__dirname, 'public', 'blog', 'documents');
+  ensureDir(docsDir);
+
+  const { writeFileSync } = await import('fs');
+  const fileName = `${slug}${extension}`;
+  writeFileSync(join(docsDir, fileName), buffer);
+
+  const sizeMb = (buffer.byteLength / (1024 * 1024)).toFixed(2);
+  console.log(`✅ Uploaded blog document: ${fileName} (${sizeMb} MB)`);
+
+  return json({
+    success: true,
+    filePath: `/blog/documents/${fileName}`,
+    fileName: file.name || fileName,
+    storedName: fileName,
+    bytes: buffer.byteLength,
+  });
+}
 
 /** Turn an uploaded file name into a safe slug (e.g. "React Logo.svg" → "react-logo"). */
 function slugifyIconName(fileName) {
@@ -385,6 +452,10 @@ export async function handleUploadRoute(req, path) {
 
   if (req.method === 'POST' && path === '/api/upload/blog') {
     return handleBlogUpload(req);
+  }
+
+  if (req.method === 'POST' && path === '/api/upload/blog-document') {
+    return handleBlogDocumentUpload(req);
   }
 
   if (req.method === 'POST' && path === '/api/upload/skill-icon') {

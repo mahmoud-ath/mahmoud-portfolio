@@ -1,3 +1,13 @@
+/** Optional attachment shipped with a post (PDF, deck, dataset…). */
+export interface BlogDocument {
+  /** Same-origin path (e.g. /blog/documents/my-post.pdf) or absolute URL. */
+  url: string;
+  /** Display name shown on the article page. */
+  name?: string;
+  /** Byte size, when known. */
+  size?: number;
+}
+
 export interface BlogPost {
   id: string;
   slug: string;
@@ -9,6 +19,8 @@ export interface BlogPost {
   image: string;
   content: string[];
   featured?: boolean;
+  /** Downloadable document attached to the article. */
+  document?: BlogDocument | null;
 }
 
 export const BLOG_POSTS: BlogPost[] = await (async () => {

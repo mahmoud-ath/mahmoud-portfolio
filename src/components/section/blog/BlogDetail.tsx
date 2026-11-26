@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Clock, Tag, Heart, Share2, BookOpen } from "lucide-react";
+import { ArrowLeft, Clock, Tag, Heart, Share2, BookOpen, FileText, Download } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import { markdownComponents } from "../../common/CodeBlock";
 import { getBlogBySlug } from "../../../lib/utils/blogUtils";
 import { BLOG_POSTS } from "../../../lib/data/blogs";
 import { useNavigate } from "react-router-dom";
@@ -14,27 +15,69 @@ interface BlogDetailProps {
   onBack: () => void;
 }
 
+const TABLE_ROW = /^\|/;
+const LIST_ITEM = /^([-*+]|\d+\.)\s/;
+const QUOTE = /^>\s?/;
+const FENCE = /^(```|~~~)/;
+
+/**
+ * Posts are stored as an array of lines where each entry is a block (one
+ * paragraph). Turn that back into markdown:
+ *  - lines inside a ``` fence are kept verbatim (blank lines included), so
+ *    indented code and hand-drawn diagrams survive;
+ *  - table rows, list items and block quotes stay on consecutive lines;
+ *  - everything else becomes its own paragraph.
+ */
 function joinContent(content: string[]): string {
-  return content.reduce((result, line, i) => {
-    if (i === 0) return line;
+  const lines = (content ?? []).filter((line): line is string => typeof line === "string");
 
-    const prev = content[i - 1];
-    const currIsTable = line.startsWith('|');
-    const prevIsTable = prev.startsWith('|');
-    const currIsFence = line.startsWith('```');
-    const prevIsFence = prev.startsWith('```');
-    const prevIsList = prev.startsWith('- ') || prev.startsWith('* ') || prev.startsWith('> ');
+  let markdown = "";
+  let inFence = false;
 
-    // Table rows: join with single newline
-    if (currIsTable && prevIsTable) return result + '\n' + line;
-    // Code block content (between fences): single newline
-    if (currIsFence || prevIsFence) return result + '\n' + line;
-    // List items or blockquotes: single newline
-    if (prevIsList && (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('> '))) return result + '\n' + line;
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\s+$/, "");
+    const trimmed = line.trim();
+    const isFence = FENCE.test(trimmed);
 
-    // Everything else: paragraph break
-    return result + '\n\n' + line;
-  }, '');
+    if (inFence) {
+      markdown += "\n" + line;
+      if (isFence) inFence = false;
+      continue;
+    }
+
+    if (isFence) {
+      markdown += (markdown ? "\n\n" : "") + line;
+      inFence = true;
+      continue;
+    }
+
+    if (!trimmed) continue;
+
+    const previous = markdown.slice(markdown.lastIndexOf("\n") + 1);
+    const joinsPrevious =
+      (TABLE_ROW.test(trimmed) && TABLE_ROW.test(previous)) ||
+      (LIST_ITEM.test(trimmed) && LIST_ITEM.test(previous)) ||
+      (QUOTE.test(trimmed) && QUOTE.test(previous));
+
+    markdown += (markdown ? (joinsPrevious ? "\n" : "\n\n") : "") + line;
+  }
+
+  // An unterminated fence still has to render as a code block.
+  if (inFence) markdown += "\n```";
+
+  return markdown;
+}
+
+function formatFileSize(bytes?: number) {
+  if (!bytes || bytes <= 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
 function formatDate(dateStr: string) {
@@ -130,10 +173,58 @@ export default function BlogDetail({ slug, onBack }: BlogDetailProps) {
 
           {/* Content */}
           <div className="text-gray-700 dark:text-gray-300 leading-relaxed prose dark:prose-invert max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={[rehypeKatex]}
+              components={markdownComponents}
+            >
               {joinContent(post.content)}
             </ReactMarkdown>
           </div>
+
+          {/* Attached document */}
+          {post.document?.url && (
+            <div className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-slate-800/60 p-4 sm:p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-3">
+                Attached document
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-themeRed">
+                    <FileText size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+                      {post.document.name || "Article document"}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {post.document.size ? `${formatFileSize(post.document.size)} · ` : ""}
+                      {/\.(\w+)$/.exec(post.document.url)?.[1]?.toUpperCase() || "FILE"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-shrink-0 gap-2">
+                  <a
+                    href={post.document.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:border-themeRed hover:text-themeRed transition-colors duration-300"
+                  >
+                    <BookOpen size={15} />
+                    View
+                  </a>
+                  <a
+                    href={post.document.url}
+                    download
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-themeRed px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90 transition-opacity duration-300"
+                  >
+                    <Download size={15} />
+                    Download
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Share & Like */}
           <div className="flex items-center justify-between pt-6 mt-8 border-t border-gray-200 dark:border-gray-700">

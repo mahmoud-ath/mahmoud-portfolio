@@ -329,7 +329,10 @@ select option:hover {
 .prose ul { @apply list-disc pl-6 mb-4 space-y-1.5; }
 .prose ol { @apply list-decimal pl-6 mb-4 space-y-1.5; }
 .prose li { @apply text-gray-700 dark:text-gray-400; }
-.prose code { @apply bg-gray-100 dark:bg-gray-700 text-themeRed dark:text-themeGreen text-sm px-1.5 py-0.5 rounded font-mono; }
+.prose :not(pre) > code {
+  @apply bg-gray-100 text-gray-800 dark:text-github-fg text-[0.85em] px-1.5 py-0.5 rounded-md font-mono border border-gray-200 dark:border-white/5;
+}
+.dark .prose :not(pre) > code { background-color: #343941; }
 .prose pre { @apply bg-gray-100 dark:bg-gray-800 p-4 rounded-xl overflow-x-auto mb-4; }
 .prose pre code { @apply bg-transparent p-0 text-gray-800 dark:text-gray-200; }
 .prose strong { @apply font-bold text-gray-900 dark:text-white; }
@@ -340,3 +343,217 @@ select option:hover {
 .prose table { @apply w-full border-collapse border border-gray-300 dark:border-gray-600 mb-4; }
 .prose th { @apply border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 px-4 py-2 text-left font-semibold; }
 .prose td { @apply border border-gray-300 dark:border-gray-600 px-4 py-2; }
+
+/* ── Code blocks — VS Code editor window ─────────────────────
+   Rendered by `src/components/common/CodeBlock.tsx`:
+     <figure class="code-window">
+       <div class="code-window__bar">  ●●●  LANGUAGE   [Copy]
+       <div class="code-window__body"> <pre gutter> <pre code>
+
+   The selectors are scoped to `.prose` so they outrank the generic
+   `.prose pre` rules above without `!important`. */
+.prose .code-window {
+  margin: 1.75rem 0;
+  overflow: hidden;
+  border: 1px solid #30363d;
+  border-radius: 0.75rem;
+  background-color: #0d1117;
+  box-shadow: 0 18px 40px -28px rgba(1, 4, 9, 0.85);
+  color: #e6edf3;
+}
+
+/* Title bar */
+.prose .code-window__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  background-color: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+
+.prose .code-window__dots {
+  display: inline-flex;
+  gap: 0.375rem;
+  flex: none;
+}
+.prose .code-window__dots span {
+  display: block;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+  background-color: #4b5563;
+}
+.prose .code-window__dots span:nth-child(1) { background-color: #ff5f56; }
+.prose .code-window__dots span:nth-child(2) { background-color: #ffbd2e; }
+.prose .code-window__dots span:nth-child(3) { background-color: #27c93f; }
+
+.prose .code-window__lang {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #8b949e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prose .code-window__copy {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid #30363d;
+  border-radius: 0.4rem;
+  background-color: #21262d;
+  color: #8b949e;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+.prose .code-window__copy:hover {
+  color: #e6edf3;
+  border-color: #484f58;
+  background-color: #2d333b;
+}
+.prose .code-window__copy:focus-visible {
+  outline: 2px solid #58a6ff;
+  outline-offset: 2px;
+}
+.prose .code-window__copy[data-copied='true'] {
+  color: #3fb950;
+  border-color: #238636;
+}
+
+/* Editor body: gutter + code, both scrolling horizontally together */
+.prose .code-window__body {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #484f58 transparent;
+}
+.prose .code-window__body::-webkit-scrollbar { height: 9px; }
+.prose .code-window__body::-webkit-scrollbar-thumb {
+  background-color: #30363d;
+  border-radius: 999px;
+}
+.prose .code-window__body::-webkit-scrollbar-thumb:hover { background-color: #484f58; }
+
+.prose .code-window pre.code-window__gutter,
+.prose .code-window pre.code-window__code {
+  margin: 0;
+  padding-top: 0.9rem;
+  padding-bottom: 0.9rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  tab-size: 2;
+  overflow: visible;
+}
+
+.prose .code-window pre.code-window__gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  margin: 0;
+  padding-left: 0.75rem;
+  padding-right: 0.85rem;
+  text-align: right;
+  color: #6e7681;
+  background-color: #0d1117;
+  border-right: 1px solid #21262d;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.prose .code-window pre.code-window__code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 1rem;
+  padding-right: 1.15rem;
+  color: #e6edf3;
+}
+
+.prose .code-window pre.code-window__code code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  white-space: pre;
+}
+
+/* ── highlight.js tokens (VS Code Dark+) ─────────────────── */
+.code-window .hljs-comment,
+.code-window .hljs-quote {
+  color: #6a9955;
+  font-style: italic;
+}
+.code-window .hljs-keyword,
+.code-window .hljs-selector-tag,
+.code-window .hljs-doctag,
+.code-window .hljs-formula,
+.code-window .hljs-literal,
+.code-window .hljs-tag,
+.code-window .hljs-name {
+  color: #569cd6;
+}
+.code-window .hljs-string,
+.code-window .hljs-regexp,
+.code-window .hljs-symbol,
+.code-window .hljs-bullet,
+.code-window .hljs-addition,
+.code-window .hljs-template-tag,
+.code-window .hljs-template-variable {
+  color: #ce9178;
+}
+.code-window .hljs-number,
+.code-window .hljs-char.escape_ {
+  color: #b5cea8;
+}
+.code-window .hljs-title,
+.code-window .hljs-title.function_,
+.code-window .hljs-title.class_,
+.code-window .hljs-section {
+  color: #dcdcaa;
+}
+.code-window .hljs-built_in,
+.code-window .hljs-type,
+.code-window .hljs-class .hljs-title,
+.code-window .hljs-params {
+  color: #4ec9b0;
+}
+.code-window .hljs-variable,
+.code-window .hljs-attr,
+.code-window .hljs-attribute,
+.code-window .hljs-property,
+.code-window .hljs-selector-attr,
+.code-window .hljs-selector-class,
+.code-window .hljs-selector-id {
+  color: #9cdcfe;
+}
+.code-window .hljs-meta,
+.code-window .hljs-meta .hljs-keyword {
+  color: #c586c0;
+}
+.code-window .hljs-deletion {
+  color: #f85149;
+}
+.code-window .hljs-link {
+  color: #569cd6;
+  text-decoration: underline;
+}
+.code-window .hljs-emphasis { font-style: italic; }
+.code-window .hljs-strong { font-weight: 700; }

@@ -62,10 +62,31 @@ and `src/components/admin/lib/exportDatasets.ts`.
 | Content | textarea (Markdown per line) | Yes |
 | Tags | text (comma-separated) | No |
 | Cover Image | file upload or URL | Yes |
+| Document | file upload (PDF / DOCX / PPTX / XLSX / CSV / MD / TXT, max 32 MB) | No |
 | Read Time | text | No |
 | Featured | checkbox | No |
 
 Blog images upload to `public/blog/{slug}.{ext}` via `POST /api/upload/blog`.
+Blog documents upload to `public/blog/documents/{slug}.{ext}` via
+`POST /api/upload/blog-document` and render as a download card under the article.
+
+### Content / code blocks
+Each non-empty line in **Content** becomes a paragraph. Fenced blocks keep their
+exact layout (indentation and blank lines survive a save) and render as a
+VS Code–style code window with syntax colours, line numbers and a copy button:
+
+````
+```python
+import hashlib
+print(hashlib.sha256(b"hi").hexdigest())
+```
+````
+
+Supported fence hints: `js`, `ts`, `jsx`, `tsx`, `python`, `bash`, `sh`, `shell`,
+`json`, `yaml`, `html`, `css`, `scss`, `sql`, `md`, `c`, `cpp`, `csharp`,
+`java`, `kotlin`, `rust`, `go`, `php`, `ruby`, `swift`, `r`, `julia`, `matlab`,
+`ini`, `toml`, `diff`, `dockerfile`, `powershell`, `makefile`, `graphql`.
+An unknown or missing hint renders as plain text.
 
 ## Change Password
 Edit the password check in `src/components/admin/components/AdminLogin.tsx`

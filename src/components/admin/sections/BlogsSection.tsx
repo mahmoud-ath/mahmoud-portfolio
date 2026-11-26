@@ -5,7 +5,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { FileText, ImageOff, PencilLine, Plus, Star, Trash2 } from 'lucide-react';
+import { FileText, ImageOff, Paperclip, PencilLine, Plus, Star, Trash2 } from 'lucide-react';
 import type { BlogPost } from '../../../lib/data/blogs';
 import {
   AdminButton,
@@ -182,6 +182,9 @@ const BlogsSection: React.FC<BlogsSectionProps> = ({
                             {blog.title}
                             {blog.featured && (
                               <Star size={12} className="fill-current text-amber-500" aria-label="Featured" />
+                            )}
+                            {blog.document?.url && (
+                              <Paperclip size={12} className="text-gray-400" aria-label="Has attached document" />
                             )}
                           </p>
                           <p className="truncate text-xs text-gray-500 dark:text-gray-400">

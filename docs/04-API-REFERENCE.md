@@ -30,6 +30,7 @@ All endpoints accept and return JSON. CORS enabled.
 |---|---|---|
 | `POST` | `/api/upload` | Upload project file (multipart: file, projectId, slug, fileType) |
 | `POST` | `/api/upload/blog` | Upload blog cover image (multipart: file, slug) |
+| `POST` | `/api/upload/blog-document` | Upload the document attached to a post (multipart: file, slug) → `{ filePath, fileName, bytes }` |
 | `POST` | `/api/create-project-folders` | Create project dirs (JSON: projectId, slug) |
 
 ### System
@@ -52,6 +53,7 @@ All endpoints accept and return JSON. CORS enabled.
 ## Upload File Types
 - **Project**: `image` / `gallery` → `public/Projects/{id}.{slug}/images/`; `video` → `.../videos/`; `doc` / `documentation` → `.../docs/`
 - **Blog**: image → `public/blog/{slug}.{ext}`
+- **Blog document**: `public/blog/documents/{slug}.{ext}` (PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, CSV, MD, TXT, IPYNB — max 32 MB)
 
 ## Vercel (Production)
 - `api/projects.js` handles **project** CRUD via Vercel serverless functions

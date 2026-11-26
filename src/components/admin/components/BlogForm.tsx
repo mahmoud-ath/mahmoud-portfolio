@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { BlogPost } from '../../../lib/data/blogs';
-import { AlertCircle, ExternalLink, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, ExternalLink, FileText, Paperclip, Trash2, Upload } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.DEV ? 'http://localhost:3001/api' : '/api';
 
@@ -21,6 +21,37 @@ const today = () => new Date().toISOString().split('T')[0];
 
 const generateSlug = (title: string) =>
   title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
+
+/**
+ * Split the markdown body into the stored array of lines.
+ * Lines inside a ``` fence are kept verbatim (indentation, blank lines and
+tabs included) so code samples survive a save/load round‑trip; outside a
+ * fence only non-empty lines are kept — each one becomes its own paragraph.
+ */
+export function toContentLines(markdown: string): string[] {
+  const lines: string[] = [];
+  let inFence = false;
+
+  for (const line of markdown.replace(/\r\n/g, '\n').split('\n')) {
+    const isFence = line.trim().startsWith('```') || line.trim().startsWith('~~~');
+
+    if (inFence) {
+      lines.push(line);
+      if (isFence) inFence = false;
+      continue;
+    }
+
+    if (isFence) {
+      inFence = true;
+      lines.push(line);
+      continue;
+    }
+
+    if (line.trim()) lines.push(line);
+  }
+
+  return lines;
+}
 
 const BlogForm: React.FC<BlogFormProps> = ({
   initialData,
@@ -38,6 +69,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
     tags: initialData?.tags || [],
     date: initialData?.date || today(),
     content: initialData?.content?.join('\n') || '',
+    document: initialData?.document ?? null,
     featured: initialData?.featured || false,
   });
 
@@ -50,6 +82,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
     tags: initialData?.tags || [],
     date: initialData?.date || today(),
     content: initialData?.content?.join('\n') || '',
+    document: initialData?.document ?? null,
     featured: initialData?.featured || false,
   });
 
@@ -57,8 +90,11 @@ const BlogForm: React.FC<BlogFormProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [documentUploading, setDocumentUploading] = useState(false);
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
   const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
   const [dirty, setDirty] = useState(false);
 
@@ -68,6 +104,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
     setDirty(false);
     setErrors({});
     setUploadError(null);
+    setDocumentError(null);
     setImageError(false);
   }, [initialData, mode]);
 
@@ -120,6 +157,49 @@ const BlogForm: React.FC<BlogFormProps> = ({
     }
   };
 
+  const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setDocumentUploading(true);
+    setDocumentError(null);
+
+    try {
+      const uploadData = new FormData();
+      uploadData.append('file', file);
+      uploadData.append(
+        'slug',
+        formData.slug || generateSlug(formData.title) || 'new-post'
+      );
+
+      const res = await fetch(`${API_BASE_URL}/upload/blog-document`, {
+        method: 'POST',
+        body: uploadData,
+      });
+
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || `Upload failed (${res.status})`);
+      }
+
+      const result = await res.json();
+      setFormData(prev => ({
+        ...prev,
+        document: {
+          url: result.filePath,
+          name: result.fileName || file.name,
+          size: result.bytes ?? file.size,
+        },
+      }));
+      setDirty(true);
+    } catch (err) {
+      setDocumentError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setDocumentUploading(false);
+      if (documentInputRef.current) documentInputRef.current.value = '';
+    }
+  };
+
   useEffect(() => {
     if (mode === 'create' && formData.title && !slugTouched) {
       setFormData(prev => ({ ...prev, slug: generateSlug(prev.title) }));
@@ -168,13 +248,17 @@ const BlogForm: React.FC<BlogFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (uploading) {
-      setUploadError('Wait for the image upload to finish before saving.');
+    if (uploading || documentUploading) {
+      setUploadError(
+        uploading
+          ? 'Wait for the image upload to finish before saving.'
+          : 'Wait for the document upload to finish before saving.'
+      );
       return;
     }
     if (!validate()) return;
 
-    const contentLines = formData.content.split('\n').filter(line => line.trim());
+    const contentLines = toContentLines(formData.content);
 
     const data = {
       slug: formData.slug.trim(),
@@ -185,6 +269,7 @@ const BlogForm: React.FC<BlogFormProps> = ({
       tags: formData.tags,
       date: formData.date || today(),
       content: contentLines,
+      document: formData.document?.url ? formData.document : null,
       featured: formData.featured,
     };
 
@@ -296,6 +381,72 @@ const BlogForm: React.FC<BlogFormProps> = ({
           </section>
 
           <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Document</h3>
+              <span className="text-xs text-gray-400 dark:text-gray-500">Optional</span>
+            </div>
+            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              Attach the full paper, deck or dataset. It is shown as a download card under the article.
+            </p>
+
+            {documentError && (
+              <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-200">
+                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                <span className="flex-1">{documentError}</span>
+                <button type="button" onClick={() => setDocumentError(null)} className="text-xs underline">dismiss</button>
+              </div>
+            )}
+
+            {formData.document?.url ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <FileText size={16} className="flex-shrink-0 text-gray-400" />
+                  <span className="truncate">{formData.document.name || formData.document.url}</span>
+                </div>
+                <div className="flex flex-shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.open(formData.document!.url, '_blank', 'noopener,noreferrer')}
+                    className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-100 dark:border-gray-800 dark:text-gray-200 dark:hover:bg-gray-800"
+                  >
+                    <ExternalLink size={14} /> Open
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFormData(prev => ({ ...prev, document: null })); setDirty(true); }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/20"
+                  >
+                    <Trash2 size={14} /> Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-gray-300 px-3 py-4 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                No document attached.
+              </p>
+            )}
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                ref={documentInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.md,.txt,.ipynb"
+                onChange={handleDocumentUpload}
+                className="hidden"
+                id="blog-document-upload"
+              />
+              <label htmlFor="blog-document-upload" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800">
+                <Paperclip size={16} className={documentUploading ? 'animate-pulse' : ''} />
+                {documentUploading ? 'Uploading...' : formData.document?.url ? 'Replace document' : 'Upload document'}
+              </label>
+            </div>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, CSV, MD, TXT — max 32 MB, saved as{' '}
+              <code>/blog/documents/&lt;slug&gt;.&lt;ext&gt;</code>.
+            </p>
+          </section>
+
+          <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800">
             <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Tags</h3>
             <div className="flex gap-2">
               <input type="text" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} className={inputClass('tags')} placeholder="Add a tag..." />
@@ -316,12 +467,13 @@ const BlogForm: React.FC<BlogFormProps> = ({
           <section className="rounded-2xl border border-gray-200 p-5 dark:border-gray-800">
             <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Content</h3>
             <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Body *</label>
-            <textarea name="content" value={formData.content} onChange={handleChange} rows={14} className={`${inputClass('content')} font-mono text-sm`} placeholder="Each line becomes a paragraph. Use ## for headings, - for lists, etc." data-field="content" />
+            <textarea name="content" value={formData.content} onChange={handleChange} rows={14} className={`${inputClass('content')} font-mono text-sm`} placeholder="Each line becomes a paragraph. Use ## for headings, - for lists, ```python for code blocks…" data-field="content" />
             {errors.content && <p className="mt-1 text-xs text-red-500">{errors.content}</p>}
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Each non-empty line becomes a paragraph.{' '}
+              Each non-empty line becomes a paragraph. Lines inside a{' '}
+              <code>```</code> fence keep their exact layout and render as a VS Code–style code block.{' '}
               <span className="font-medium">
-                {formData.content.split('\n').filter(line => line.trim()).length} paragraph(s),{' '}
+                {toContentLines(formData.content).length} paragraph(s),{' '}
                 {formData.content.trim() ? formData.content.trim().split(/\s+/).length : 0} word(s)
               </span>
             </p>
@@ -350,20 +502,24 @@ const BlogForm: React.FC<BlogFormProps> = ({
               <Upload size={16} /> Upload status
             </div>
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              {uploading ? 'Uploading media...' : 'No active upload'}
+              {uploading
+                ? 'Uploading media...'
+                : documentUploading
+                  ? 'Uploading document...'
+                  : 'No active upload'}
             </p>
           </section>
 
-          {uploading && (
+          {(uploading || documentUploading) && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
-              Uploading media — saving is disabled until it finishes.
+              {uploading ? 'Uploading media' : 'Uploading document'} — saving is disabled until it finishes.
             </p>
           )}
 
           <div className="flex gap-3">
             <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-gray-200 px-4 py-3 font-medium hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-gray-800">Cancel</button>
-            <button type="submit" disabled={loading || uploading} className="flex-1 rounded-xl bg-gray-900 px-4 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900">
-              {loading ? 'Saving...' : uploading ? 'Uploading...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
+            <button type="submit" disabled={loading || uploading || documentUploading} className="flex-1 rounded-xl bg-gray-900 px-4 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-gray-900">
+              {loading ? 'Saving...' : uploading || documentUploading ? 'Uploading...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
             </button>
           </div>
         </aside>
