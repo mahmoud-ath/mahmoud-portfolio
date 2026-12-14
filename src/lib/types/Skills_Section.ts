@@ -27,7 +27,9 @@ export const SKILL_CATEGORIES = [
   'Backend',
   'Databases',
   'Data & AI',
+  'Data Engineering',
   'DevOps & Tools',
+  'BI & Visualization',
   'Graphic Design',
   'video Editing',
 ];
@@ -38,12 +40,14 @@ export const SKILL_CATEGORIES = [
  * so new categories added from the admin panel show up automatically.
  */
 export const MERGED_CATEGORIES: Record<string, string[]> = {
-  'Programming Languages': ['Programming Languages'],
-  'Frameworks & Technologies': ['Frontend', 'Backend'],
+  'Programming Languages & Frameworks': ['Programming Languages','Frontend', 'Backend'],
+  // 'Frameworks & Technologies': ['Frontend', 'Backend'],
   Databases: ['Databases'],
-  'Data & AI': ['Data & AI'],
-  'DevOps & Tools': ['DevOps & Tools'],
-  Creative: ['Graphic Design', 'video Editing'],
+  'AI Engineering': ['Data & AI'],
+  'Data Engineering': [ 'Data Engineering', ],
+  'Cloud & DevOps': ['DevOps & Tools'],
+  'BI & Visualization': ['BI & Visualization',],
+  'Creative Skills': ['Graphic Design', 'video Editing'],
 };
 
 export interface MergedSkillCategory {
