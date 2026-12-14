@@ -35,6 +35,8 @@ export const getColoredIcon = (iconName: string): string => {
     'mysql': 'https://api.iconify.design/devicon/mysql.svg',
     'redis': 'https://api.iconify.design/devicon/redis.svg',
     'sqlite': 'https://api.iconify.design/devicon/sqlite.svg',
+     'duckdb': 'https://api.iconify.design/devicon/duckdb.svg',
+
     
     // DevOps & Tools
     'docker': 'https://api.iconify.design/devicon/docker.svg',
@@ -47,6 +49,7 @@ export const getColoredIcon = (iconName: string): string => {
     'jenkins': 'https://api.iconify.design/devicon/jenkins.svg',
     'vs code': 'https://api.iconify.design/devicon/vscode.svg',
     'linux': 'https://api.iconify.design/devicon/linux.svg',
+    'terraform': 'https://api.iconify.design/devicon/terraform.svg',
 
     
     // AI/ML
@@ -56,6 +59,17 @@ export const getColoredIcon = (iconName: string): string => {
     'numpy': 'https://api.iconify.design/devicon/numpy.svg',
     'scikit-learn': 'https://api.iconify.design/devicon/scikitlearn.svg',
     'opencv': 'https://api.iconify.design/devicon/opencv.svg',
+    'NLP': '/Skills/logos/nlp.svg',
+    'RAG': '/Skills/logos/rag.svg',
+    'langchain/langraph': '/Skills/logos/langgraph-langchain.svg',
+    
+    // Data Engineering
+    'apache spark': 'https://api.iconify.design/devicon/apachespark.svg',
+    'apache kafka': 'https://api.iconify.design/devicon/apachekafka.svg',
+    'apache airflow': 'https://api.iconify.design/devicon/apacheairflow.svg',
+    'apache hop': 'https://api.iconify.design/devicon/apache.svg',
+    'etl / elt': '/Skills/logos/etl.svg',
+    'dataops': '/Skills/logos/data.svg',
     
     // Data Science
     'jupyter': 'https://api.iconify.design/simple-icons/jupyter.svg',
@@ -83,6 +97,12 @@ export const getColoredIcon = (iconName: string): string => {
     'deep learning': '/Skills/logos/deep-learning.svg',
     'natural language processing': '/Skills/logos/nlp.svg',
     'computer vision': '/Skills/logos/vision.svg',
+
+    // BI & Visualization
+    'power bi': 'https://api.iconify.design/logos/microsoft-power-bi.svg',
+    'dax': 'https://api.iconify.design/logos/microsoft-power-bi.svg',
+    'plotly': 'https://api.iconify.design/simple-icons/plotly.svg',
+    'streamlit': 'https://api.iconify.design/simple-icons/streamlit.svg',
   };
   
   // Try exact match first, then try lowercase
