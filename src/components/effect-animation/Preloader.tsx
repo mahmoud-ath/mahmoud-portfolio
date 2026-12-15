@@ -45,11 +45,14 @@ for (let x = 0; x <= 80; x += 8)
     DOTS.push({ x, y });
 
 const Preloader = () => {
-  const [phase, setPhase] = useState<Phase>(hasSeenPreloader() ? 'done' : 'grid');
+  // Start hidden so the server-rendered HTML and the first client render agree;
+  // the intro animation is kicked off after hydration when needed.
+  const [phase, setPhase] = useState<Phase>('done');
 
   useEffect(() => {
     if (hasSeenPreloader()) return; // skip animation on repeat visits
 
+    setPhase('grid');
     const timers = TIMING.map(({ phase: p, at }) =>
       setTimeout(() => {
         setPhase(p);

@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
 import SectionHeader from '../layout/SectionHeader';
-import { getAllSkills } from '../../lib/api/skillsAPI';
-import { FALLBACK_SKILLS } from '../../lib/data/skills';
+import { useAppData } from '../../lib/data/AppDataContext';
 import { groupSkills, SkillItem } from '../../lib/types/Skills_Section';
 import { resolveSkillIcon } from '../../lib/utils/iconify';
 
@@ -34,21 +33,8 @@ const ProficiencyDots: React.FC<{ level: string }> = ({ level }) => {
 
 // ── Merged Categories ────────────────────────────────────────
 const Skills: React.FC = () => {
-  const [skills, setSkills] = useState<SkillItem[]>(FALLBACK_SKILLS);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getAllSkills()
-      .then((items) => {
-        if (!cancelled && Array.isArray(items) && items.length > 0) setSkills(items);
-      })
-      .catch((error) => console.error('Failed to load skills:', error));
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data } = useAppData();
+  const skills = data.skills;
 
   const mergedCategories = useMemo(() => groupSkills(skills), [skills]);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);

@@ -134,6 +134,27 @@
       "credentialUrl": [
         "Experience/certifications/alx-certificats.webp"
       ]
+    },
+    {
+      "id": "cert-2",
+      "name": "McKinsey.org Forward Program",
+      "issuer": "McKinsey.org",
+      "date": "Dec 2026",
+      "status": "active",
+      "image": "Experience/certifications/mckinsey-forward.png",
+      "description": "Completed the McKinsey.org Forward online learning program, developing practical skills in structured problem-solving, effective communication, adaptability, resilience, and digital tools for the future of work.",
+      "skills": [
+        "Structured Problem-Solving",
+        "Effective Communication",
+        "Strategic Thinking",
+        "Adaptability",
+        "Resilience",
+        "Digital Skills",
+        "well being"
+      ],
+      "credentialUrl": [
+        "Experience/certifications/mckinsey-forward-cert.webp"
+      ]
     }
   ]
 }

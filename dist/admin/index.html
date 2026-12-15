@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" class="dark theme-original">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Apply the saved theme before first paint to avoid a flash -->
+    <script>
+      (function () {
+        try {
+          var dark = localStorage.getItem('theme-mode') !== 'light';
+          var style = localStorage.getItem('dark-mode-style') || 'original';
+          var root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          root.classList.toggle('theme-original', dark && style === 'original');
+          root.classList.toggle('theme-github', dark && style === 'github');
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="theme-color" content="#0d1117" />
+    <meta name="color-scheme" content="dark light" />
+
+    <!-- Per-route SEO tags (title, description, canonical, Open Graph, Twitter).
+         The build-time prerenderer / dev SSR replaces this block for each route. -->
+    <title>Admin — Mahmoud El Gharib</title>
+    <meta name="description" content="Private administration panel for the portfolio." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://mahmoud-elgharib.me/admin" />
+
+    <!-- Structured Data: Person (Mahmoud El Gharib) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Mahmoud El Gharib",
+      "url": "https://mahmoud-elgharib.me/",
+      "jobTitle": "AI & Data Science Specialist",
+      "description": "AI & Data Science specialist focused on machine learning, data analytics, NLP/RAG, and full-stack software development.",
+      "email": "mailto:elgharib.mahmoud2@gmail.com",
+      "sameAs": [
+        "https://linkedin.com/in/mahmoud-el-gharib",
+        "https://github.com/mahmoud-ath"
+      ]
+    }
+    </script>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.svg" />
+    
+    <!-- Self-hosted fonts (public/fonts) — identical rendering in every browser -->
+    <link rel="preload" href="/fonts/quicksand-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+    
+    <!-- Preload LCP hero image -->
+    <link rel="preload" as="image" href="/General/mahmoud-profile.webp" fetchpriority="high">
+    
+    <style>
+      /* Critical above-fold styles — inlined to prevent render-blocking */
+      body {
+        background-color: #F8F6F6;
+        overflow-x: hidden;
+        margin: 0;
+        font-family: 'Quicksand', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      .dark body, body.dark { background-color: #0d1117; }
+      :root { color-scheme: dark light; }
+      
+      /* Preloader / header placeholder to prevent layout shift */
+      #root { min-height: 100vh; }
+      
+      /* Above-fold hero image sizing hint */
+      img[fetchpriority="high"] { 
+        max-width: 100%; 
+        height: auto; 
+      }
+      
+      /* Utility */
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      a, button, .cursor-hover { cursor: none; }
+      
+      /* Prevent FOUC — hide body until JS loads */
+      body.before-ready { opacity: 0; }
+      body.ready { opacity: 1; transition: opacity 0.15s; }
+    </style>
+    <noscript>
+      <!-- Reveal entrance-animated content when JavaScript is unavailable -->
+      <style>
+        [style*="opacity:0"], [style*="opacity: 0"] { opacity: 1 !important; transform: none !important; }
+      </style>
+    </noscript>
+    <script type="module" crossorigin src="/assets/index-CYzLSP23.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-CXZBankB.js">
+    <link rel="modulepreload" crossorigin href="/assets/animation-CvUhpre4.js">
+    <link rel="modulepreload" crossorigin href="/assets/icons-CJouii3C.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-KzI6lEDa.css">
+  </head>
+
+  <body>
+    <div id="root" data-ssr-path=""></div>
+    
+  </body>
+</html>

@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React from 'react';
+import { useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
-import { getAllProjects } from '../../lib/api/projectsAPI';
 import { getFeaturedProjects } from '../../lib/utils/projectUtils';
-import { Project } from '../../lib/types/Project_Section';
+import { useAppData } from '../../lib/data/AppDataContext';
 import { ArrowRight } from 'lucide-react';
 import SectionHeader from '../layout/SectionHeader';
 import ProjectGrid from './projects/dashboard/ProjectGrid';
@@ -14,26 +13,8 @@ interface ProjectsProps {
 
 const Projects: React.FC<ProjectsProps> = ({ onViewAllClick }) => {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const loadProjects = async () => {
-      try {
-        setLoading(true);
-        const projectsData = await getAllProjects();
-        setProjects(projectsData);
-        setError(null);
-      } catch (err) {
-        console.error('Failed to load projects:', err);
-        setError('Failed to load projects.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadProjects();
-  }, []);
+  const { data, loading } = useAppData();
+  const projects = data.projects;
 
   const featuredProjects = getFeaturedProjects(projects)
     .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
@@ -74,19 +55,7 @@ const Projects: React.FC<ProjectsProps> = ({ onViewAllClick }) => {
           </div>
         )}
 
-        {error && !loading && (
-          <div className="text-center py-16">
-            <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-themeRed text-white rounded-lg hover:bg-green-700 transition-colors"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && (
+        {!loading && (
           <>
             <motion.p
               initial={{ opacity: 0, y: 10 }}

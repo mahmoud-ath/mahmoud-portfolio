@@ -1,10 +1,10 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import SectionHeader from "../layout/SectionHeader";
 import BlogGrid from "./blog/BlogGrid";
-import { BLOG_POSTS } from "../../lib/data/blogs";
+import { useAppData } from "../../lib/data/AppDataContext";
 
 interface BlogProps {
   onViewAllClick?: () => void;
@@ -12,7 +12,8 @@ interface BlogProps {
 
 export default function Blog({ onViewAllClick }: BlogProps) {
   const navigate = useNavigate();
-  const featuredPosts = [...BLOG_POSTS]
+  const { data } = useAppData();
+  const featuredPosts = [...data.blogs]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 3);
 

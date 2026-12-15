@@ -1,8 +1,9 @@
 import path from 'path';
-import { createReadStream, statSync } from 'fs';
+import { createReadStream, readFileSync, statSync } from 'fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { injectAppShell, loadAppData, renderInitialDataScript } from './scripts/app-data.mjs';
 
 /**
  * Vite only serves files from `publicDir` that it knew about when the server
@@ -114,7 +115,72 @@ function serveFreshPublicFiles(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+/**
+ * Dev-time SSR: renders public routes on the server (same code path as the
+ * build-time prerenderer) so `bun run dev` matches production HTML output.
+ * Runs after Vite's built-in middlewares, so assets, HMR and /api are untouched.
+ * The admin route and plain SPA fallbacks are skipped and stay client-only.
+ */
+function ssrDevMiddleware(): Plugin {
+  return {
+    name: 'portfolio-ssr-dev-middleware',
+    apply: 'serve',
+    configureServer(server) {
+      return () => {
+        server.middlewares.use(async (req, res, next) => {
+          try {
+            if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+            const rawUrl = req.originalUrl || req.url || '/';
+            if (!rawUrl.startsWith('/')) return next();
+
+            let pathname: string;
+            try {
+              pathname = decodeURIComponent(rawUrl.split('?')[0] || '/');
+            } catch {
+              return next();
+            }
+
+            // Skip API, Vite internals, the client-only admin route and files.
+            if (
+              pathname.startsWith('/api') ||
+              pathname.startsWith('/@') ||
+              pathname.startsWith('/__') ||
+              pathname === '/admin' ||
+              pathname.startsWith('/admin/') ||
+              /\.[a-zA-Z0-9]+$/.test(pathname)
+            ) {
+              return next();
+            }
+
+            const accept = String(req.headers.accept || '');
+            if (accept && !accept.includes('text/html') && !accept.includes('*/*')) return next();
+
+            const template = readFileSync(path.join(server.config.root, 'index.html'), 'utf8');
+            const transformed = await server.transformIndexHtml(rawUrl, template);
+            const data = loadAppData(server.config.root);
+            const mod = await server.ssrLoadModule('/src/entry-server.tsx');
+            const { html, head } = mod.render(rawUrl, data);
+            const page = injectAppShell(transformed, {
+              html,
+              head,
+              dataScript: renderInitialDataScript(data),
+              route: pathname,
+            });
+
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.end(page);
+          } catch (err) {
+            server.ssrFixStacktrace(err as Error);
+            next(err);
+          }
+        });
+      };
+    },
+  };
+}
+
+export default defineConfig(({ mode, isSsrBuild }) => {
     const env = loadEnv(mode, '.', '');
     return {
       server: {
@@ -143,31 +209,45 @@ export default defineConfig(({ mode }) => {
           }
         }
       },
-      plugins: [tailwindcss(), react(), serveFreshPublicFiles()],
+      plugins: [tailwindcss(), react(), serveFreshPublicFiles(), ssrDevMiddleware()],
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
       },
-      build: {
-        target: 'esnext',
-        cssMinify: 'lightningcss',
-        cssCodeSplit: true,
-        chunkSizeWarningLimit: 300,
-        rollupOptions: {
-          output: {
-            manualChunks: {
-              'react-vendor': ['react', 'react-dom', 'react-dom/client'],
-              'animation': ['framer-motion', 'gsap'],
-              'icons': ['lucide-react'],
-              'radix': ['@radix-ui/react-scroll-area', '@radix-ui/react-separator', '@radix-ui/react-slot', '@radix-ui/react-tabs'],
+      build: isSsrBuild
+        ? {
+            target: 'node20',
+            outDir: 'dist-ssr',
+            emptyOutDir: true,
+            copyPublicDir: false,
+            cssCodeSplit: false,
+            rollupOptions: {
+              output: {
+                entryFileNames: 'entry-server.js',
+                chunkFileNames: '[name].js',
+              },
+            },
+          }
+        : {
+            target: 'esnext',
+            cssMinify: 'lightningcss',
+            cssCodeSplit: true,
+            chunkSizeWarningLimit: 300,
+            rollupOptions: {
+              output: {
+                manualChunks: {
+                  'react-vendor': ['react', 'react-dom', 'react-dom/client'],
+                  'animation': ['framer-motion', 'gsap'],
+                  'icons': ['lucide-react'],
+                  'radix': ['@radix-ui/react-scroll-area', '@radix-ui/react-separator', '@radix-ui/react-slot', '@radix-ui/react-tabs'],
+                },
+              },
             },
           },
-        },
-      },
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
-      }
+      },
     };
 });

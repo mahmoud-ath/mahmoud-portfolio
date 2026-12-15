@@ -12,7 +12,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { ArrowLeft, FileText, FolderKanban, RefreshCw } from 'lucide-react';
 import type { BlogPost } from '../../../lib/data/blogs';
 import {

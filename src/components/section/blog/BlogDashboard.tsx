@@ -1,16 +1,20 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import BlogGrid from "./BlogGrid";
-import { BLOG_POSTS } from "../../../lib/data/blogs";
+import { useAppData } from "../../../lib/data/AppDataContext";
 
 interface BlogDashboardProps {
   onBack?: () => void;
 }
 
 export default function BlogDashboard({ onBack }: BlogDashboardProps) {
-  const posts = BLOG_POSTS.sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  const { data } = useAppData();
+  const posts = useMemo(
+    () => [...data.blogs].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    ),
+    [data.blogs]
   );
 
   return (

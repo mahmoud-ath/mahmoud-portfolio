@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { X, Home, Briefcase, Code2, BookOpen, FileText, Moon, Sun, Palette, Menu } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useDarkMode } from '../../contexts/DarkModeContext';
 
 const ACCENT = "#3fb950";

@@ -3,6 +3,20 @@ import { motion } from 'framer-motion';
 import { ArrowUp, Mail,  Code2, Terminal, Zap, Cpu } from 'lucide-react';
 import { SOCIAL_LINKS } from '../../lib/data/social_links';
 
+// Deterministic pseudo-random positions for the floating dots so the
+// server-rendered markup matches the client during hydration.
+const FLOATING_DOTS = Array.from({ length: 12 }, (_, i) => {
+  const rand = (seed: number) => {
+    const x = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return {
+    left: rand(1) * 100,
+    top: rand(2) * 100,
+    duration: 4 + rand(3) * 2,
+    delay: rand(4) * 2,
+  };
+});
 
 const Contact: React.FC = () => {
   const [copied, setCopied] = useState(false);
@@ -33,22 +47,22 @@ const Contact: React.FC = () => {
       </div>
 
       {/* Subtle Floating Elements */}
-      {[...Array(12)].map((_, i) => (
+      {FLOATING_DOTS.map((dot, i) => (
         <motion.div
           key={i}
           className="absolute w-1 h-1 bg-themeRed/30 rounded-full"
           style={{
-            left: `${Math.random() * 100}%`,
-            top: `${Math.random() * 100}%`,
+            left: `${dot.left}%`,
+            top: `${dot.top}%`,
           }}
           animate={{
             y: [0, -20, 0],
             opacity: [0.3, 0.6, 0.3],
           }}
           transition={{
-            duration: 4 + Math.random() * 2,
+            duration: dot.duration,
             repeat: Infinity,
-            delay: Math.random() * 2,
+            delay: dot.delay,
           }}
         />
       ))}

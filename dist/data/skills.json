@@ -3,13 +3,7 @@
     "id": "1",
     "category": "Programming Languages",
     "name": "Python",
-    "proficiency": "Intermediate"
-  },
-  {
-    "id": "2",
-    "category": "Programming Languages",
-    "name": "JavaScript",
-    "proficiency": "Intermediate"
+    "proficiency": "Advanced"
   },
   {
     "id": "3",
@@ -18,10 +12,11 @@
     "proficiency": "Intermediate"
   },
   {
-    "id": "5",
+    "id": "31",
     "category": "Programming Languages",
-    "name": "C",
-    "proficiency": "Intermediate"
+    "name": "SQL",
+    "proficiency": "Advanced",
+    "icon": "https://api.iconify.design/devicon/mysql.svg"
   },
   {
     "id": "6",
@@ -33,25 +28,14 @@
     "id": "7",
     "category": "Frontend",
     "name": "Next.js",
-    "proficiency": "Advanced"
-  },
-  {
-    "id": "8",
-    "category": "Frontend",
-    "name": "Tailwind CSS",
-    "proficiency": "Advanced"
-  },
-  {
-    "id": "9",
-    "category": "Frontend",
-    "name": "Framer Motion",
     "proficiency": "Intermediate"
   },
   {
     "id": "10",
     "category": "Backend",
-    "name": "Django",
-    "proficiency": "Advanced"
+    "name": "Django / Django REST Framework",
+    "proficiency": "Intermediate",
+    "icon": "/Skills/logos/django.svg"
   },
   {
     "id": "11",
@@ -63,7 +47,7 @@
     "id": "12",
     "category": "Databases",
     "name": "PostgreSQL",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
   },
   {
     "id": "13",
@@ -78,28 +62,115 @@
     "proficiency": "Intermediate"
   },
   {
+    "id": "34",
+    "category": "Databases",
+    "name": "pgvector",
+    "proficiency": "Intermediate",
+    "icon": "https://api.iconify.design/devicon/postgresql.svg"
+  },
+  {
+    "id": "35",
+    "category": "Databases",
+    "name": "MongoDB",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "36",
+    "category": "Databases",
+    "name": "DuckDB",
+    "proficiency": "Intermediate",
+    "icon": "https://api.iconify.design/devicon/duckdb.svg"
+  },
+  {
     "id": "15",
     "category": "Data & AI",
     "name": "Machine Learning",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
   },
   {
     "id": "16",
     "category": "Data & AI",
     "name": "Pandas",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
   },
   {
     "id": "17",
     "category": "Data & AI",
     "name": "NumPy",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
   },
   {
     "id": "18",
     "category": "Data & AI",
     "name": "Scikit-learn",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "37",
+    "category": "Data & AI",
+    "name": "TensorFlow",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "39",
+    "category": "Data & AI",
+    "name": "NLP",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "40",
+    "category": "Data & AI",
+    "name": "RAG",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "41",
+    "category": "Data & AI",
+    "name": "LangChain / LangGraph",
+    "proficiency": "Intermediate",
+    "icon": "/Skills/logos/langgraph-langchain.svg"
+  },
+  {
+    "id": "43",
+    "category": "Data & AI",
+    "name": "OpenCV",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "44",
+    "category": "Data Engineering",
+    "name": "Apache Spark",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "45",
+    "category": "Data Engineering",
+    "name": "Apache Kafka",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "46",
+    "category": "Data Engineering",
+    "name": "Apache Airflow",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "47",
+    "category": "Data Engineering",
+    "name": "Apache Hop",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "48",
+    "category": "Data Engineering",
+    "name": "ETL / ELT",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "49",
+    "category": "Data Engineering",
+    "name": "DataOps",
+    "proficiency": "Beginner"
   },
   {
     "id": "19",
@@ -111,31 +182,68 @@
     "id": "20",
     "category": "DevOps & Tools",
     "name": "Git",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
   },
   {
     "id": "21",
     "category": "DevOps & Tools",
-    "name": "GitHub",
-    "proficiency": "Advanced"
+    "name": "GitHub / GitHub Actions",
+    "proficiency": "Intermediate",
+    "icon": "https://api.iconify.design/devicon/github.svg"
   },
   {
     "id": "22",
     "category": "DevOps & Tools",
     "name": "Linux",
-    "proficiency": "Advanced"
+    "proficiency": "Beginner"
   },
   {
     "id": "23",
     "category": "DevOps & Tools",
     "name": "VS Code",
-    "proficiency": "Advanced"
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "50",
+    "category": "DevOps & Tools",
+    "name": "AWS",
+    "proficiency": "Beginner"
+  },
+  {
+    "id": "52",
+    "category": "DevOps & Tools",
+    "name": "Terraform",
+    "proficiency": "Beginner"
+  },
+  {
+    "id": "53",
+    "category": "BI & Visualization",
+    "name": "Power BI",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "54",
+    "category": "BI & Visualization",
+    "name": "DAX",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "55",
+    "category": "BI & Visualization",
+    "name": "Plotly",
+    "proficiency": "Intermediate"
+  },
+  {
+    "id": "56",
+    "category": "BI & Visualization",
+    "name": "Streamlit",
+    "proficiency": "Intermediate"
   },
   {
     "id": "24",
     "category": "Graphic Design",
     "name": "Adobe Photoshop",
-    "proficiency": "Intermediate"
+    "proficiency": "Advanced"
   },
   {
     "id": "25",
@@ -166,12 +274,12 @@
     "id": "29",
     "category": "video Editing",
     "name": "adobe after effect",
-    "proficiency": "Beginner"
+    "proficiency": "Intermediate"
   },
   {
     "id": "30",
     "category": "video Editing",
     "name": "DaVinci Resolve",
-    "proficiency": "Beginner"
+    "proficiency": "Intermediate"
   }
 ]

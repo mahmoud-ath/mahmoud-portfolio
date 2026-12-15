@@ -8,12 +8,8 @@ import WorkExperience from './tabs/WorkExperience';
 import Education from './tabs/Education';
 import Certifications from './tabs/Certifications';
 import { TabType, tabs,} from '../../../lib/types/Experience_Section';
-import {
-  getJourney,
-  JOURNEY_FALLBACK,
-  JourneyData,
-  pickLatestJourneyId,
-} from '../../../lib/api/journeyAPI';
+import { pickLatestJourneyId } from '../../../lib/api/journeyAPI';
+import { useAppData } from '../../../lib/data/AppDataContext';
 // Icon mapping for Lucide icons
 const iconComponents = {
   Briefcase,
@@ -28,11 +24,12 @@ const renderEmptyState = (message: string) => (
 );
 
 const ExperienceTabs: React.FC = () => {
-  const [journey, setJourney] = useState<JourneyData>(JOURNEY_FALLBACK);
+  const { data } = useAppData();
+  const journey = data.journey;
   const [activeTab, setActiveTab] = useState<TabType>('experience');
-  const [activeExperienceId, setActiveExperienceId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.experience));
-  const [activeEducationId, setActiveEducationId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.education));
-  const [activeCertificationId, setActiveCertificationId] = useState(() => pickLatestJourneyId(JOURNEY_FALLBACK.certifications));
+  const [activeExperienceId, setActiveExperienceId] = useState(() => pickLatestJourneyId(journey.experience));
+  const [activeEducationId, setActiveEducationId] = useState(() => pickLatestJourneyId(journey.education));
+  const [activeCertificationId, setActiveCertificationId] = useState(() => pickLatestJourneyId(journey.certifications));
 
   // Once the visitor picks an entry themselves we stop re-selecting for them.
   const userPickedExperienceRef = useRef(false);
@@ -55,32 +52,18 @@ const ExperienceTabs: React.FC = () => {
   };
 
   useEffect(() => {
-    let cancelled = false;
-
-    getJourney()
-      .then((data) => {
-        if (cancelled) return;
-        setJourney(data);
-
-        // The initial selection comes from the bundled fallback, so once the
-        // real data arrives default to the newest entry (unless the visitor
-        // already chose one).
-        if (!userPickedExperienceRef.current) {
-          setActiveExperienceId(pickLatestJourneyId(data.experience));
-        }
-        if (!userPickedEducationRef.current) {
-          setActiveEducationId(pickLatestJourneyId(data.education));
-        }
-        if (!userPickedCertificationRef.current) {
-          setActiveCertificationId(pickLatestJourneyId(data.certifications));
-        }
-      })
-      .catch((error) => console.error('Failed to load journey data:', error));
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    // Keep the newest entry selected as journey data refreshes, unless the
+    // visitor already chose one.
+    if (!userPickedExperienceRef.current) {
+      setActiveExperienceId(pickLatestJourneyId(journey.experience));
+    }
+    if (!userPickedEducationRef.current) {
+      setActiveEducationId(pickLatestJourneyId(journey.education));
+    }
+    if (!userPickedCertificationRef.current) {
+      setActiveCertificationId(pickLatestJourneyId(journey.certifications));
+    }
+  }, [journey]);
 
   const renderTabContent = () => {
     switch (activeTab) {

@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { markdownComponents } from '../../common/CodeBlock';
-import { getAllProjects } from '../../../lib/api/projectsAPI';
 import { getProjectBySlug, getProjectDuration, getReadingTime } from '../../../lib/utils/projectUtils';
-import { Project } from '../../../lib/types/Project_Section';
+import { useAppData } from '../../../lib/data/AppDataContext';
 import { getCategoryMeta, PROJECT_TYPES } from '../../../lib/data/projects/projectConfig';
 import ProjectHeader from './detail/ProjectHeader';
 import SimilarProjects from './detail/SimilarProjects';
@@ -19,10 +18,9 @@ interface ProjectDetailProps {
 }
 
 const ProjectDetail: React.FC<ProjectDetailProps> = ({ slug, onBack, onProjectSelect }) => {
-  const [project, setProject] = useState<Project | null>(null);
-  const [allProjects, setAllProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading } = useAppData();
+  const allProjects = data.projects;
+  const project = useMemo(() => getProjectBySlug(allProjects, slug) ?? null, [allProjects, slug]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // Close lightbox on Escape key
@@ -34,27 +32,6 @@ const ProjectDetail: React.FC<ProjectDetailProps> = ({ slug, onBack, onProjectSe
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Load projects and find the specific one
-  useEffect(() => {
-    const loadProject = async () => {
-      try {
-        setLoading(true);
-        const projectsData = await getAllProjects();
-        setAllProjects(projectsData);
-        const foundProject = getProjectBySlug(projectsData, slug);
-        setProject(foundProject || null);
-        setError(null);
-      } catch (err) {
-        console.error('Failed to load project:', err);
-        setError('Failed to load project. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadProject();
-  }, [slug]);
-
   // Loading state
   if (loading) {
     return (
@@ -63,24 +40,6 @@ const ProjectDetail: React.FC<ProjectDetailProps> = ({ slug, onBack, onProjectSe
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-themeRed mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">Loading Project...</h2>
           <p className="text-gray-600 dark:text-gray-400">Please wait while we fetch the project details.</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <div className="bg-themeLight dark:bg-themeDark min-h-screen flex items-center justify-center p-4 transition-colors duration-500">
-        <div className="text-center px-4">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4 transition-colors duration-300">Error Loading Project</h1>
-          <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mb-6 sm:mb-8 transition-colors duration-300">{error}</p>
-          <button
-            onClick={onBack}
-            className="px-4 sm:px-6 py-2 sm:py-3 bg-themeRed dark:bg-themeRed text-white font-semibold rounded-xl sm:rounded-2xl text-sm sm:text-base hover:bg-green-700 dark:hover:bg-green-700 active:bg-green-800 dark:active:bg-green-800 transition-colors duration-500"
-          >
-            Back to Projects
-          </button>
         </div>
       </div>
     );

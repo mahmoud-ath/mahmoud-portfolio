@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { getAllProjects } from '../../../lib/api/projectsAPI';
-import { Project } from '../../../lib/types/Project_Section';
+import React, { useState } from 'react';
+import { useAppData } from '../../../lib/data/AppDataContext';
 import { useProjectFilter } from '../../../lib/hooks';
 import { getCategoryMeta } from '../../../lib/data/projects/projectConfig';
 import ProjectFilters from './dashboard/ProjectFilters';
@@ -14,28 +13,8 @@ interface ProjectsDashboardProps {
 }
 
 const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }) => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Load projects on component mount
-  useEffect(() => {
-    const loadProjects = async () => {
-      try {
-        setLoading(true);
-        const projectsData = await getAllProjects();
-        setProjects(projectsData);
-        setError(null);
-      } catch (err) {
-        console.error('Failed to load projects:', err);
-        setError('Failed to load projects. Please try again.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadProjects();
-  }, []);
+  const { data, loading } = useAppData();
+  const projects = data.projects;
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'projects' | 'analytics'>('projects');
 
@@ -96,24 +75,8 @@ const ProjectsDashboard: React.FC<ProjectsDashboardProps> = ({ onProjectSelect }
         </div>
       )}
 
-      {/* Error State */}
-      {error && !loading && (
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center px-4">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4">Error Loading Projects</h1>
-            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 mb-6 sm:mb-8">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 sm:px-6 py-2 sm:py-3 bg-themeRed text-white font-semibold rounded-xl sm:rounded-2xl text-sm sm:text-base hover:bg-green-700 transition-colors duration-500"
-            >
-              Try Again
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Main Content */}
-      {!loading && !error && (
+      {!loading && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-8">
           {/* Top Row: Title + Description (left) | Buttons (right) */}
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8">

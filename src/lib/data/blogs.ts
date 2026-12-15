@@ -24,6 +24,9 @@ export interface BlogPost {
 }
 
 export const BLOG_POSTS: BlogPost[] = await (async () => {
+  // Server-side rendering has no document origin for a relative fetch; the
+  // SSR data loader reads `public/data/blogs.json` directly instead.
+  if (typeof window === 'undefined') return [];
   try {
     const res = await fetch('/data/blogs.json');
     return res.ok ? await res.json() : [];

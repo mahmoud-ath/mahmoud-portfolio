@@ -1,17 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark theme-original">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mahmoud El Gharib — AI &amp; Data Science</title>
-    <meta name="description" content="AI & Data Science portfolio of Mahmoud El Gharib — machine learning, data analytics, NLP/RAG, and full-stack software development with real project case studies." />
+    <!-- Apply the saved theme before first paint to avoid a flash -->
+    <script>
+      (function () {
+        try {
+          var dark = localStorage.getItem('theme-mode') !== 'light';
+          var style = localStorage.getItem('dark-mode-style') || 'original';
+          var root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          root.classList.toggle('theme-original', dark && style === 'original');
+          root.classList.toggle('theme-github', dark && style === 'github');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#0d1117" />
     <meta name="color-scheme" content="dark light" />
 
-    <!-- Canonical URL -->
+    <!-- Per-route SEO tags (title, description, canonical, Open Graph, Twitter).
+         The build-time prerenderer / dev SSR replaces this block for each route. -->
+    <!--seo-start-->
+    <title>Mahmoud El Gharib — AI &amp; Data Science</title>
+    <meta name="description" content="AI &amp; Data Science portfolio of Mahmoud El Gharib — machine learning, data analytics, NLP/RAG, and full-stack software development with real project case studies." />
     <link rel="canonical" href="https://mahmoud-elgharib.me/" />
-
-    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Mahmoud El Gharib" />
     <meta property="og:title" content="Mahmoud El Gharib — AI &amp; Data Science" />
@@ -19,12 +32,11 @@
     <meta property="og:url" content="https://mahmoud-elgharib.me/" />
     <meta property="og:image" content="https://mahmoud-elgharib.me/General/mahmoud-profile.webp" />
     <meta property="og:locale" content="en_US" />
-
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Mahmoud El Gharib — AI &amp; Data Science" />
     <meta name="twitter:description" content="AI & Data Science portfolio of Mahmoud El Gharib — machine learning, data analytics, NLP/RAG, and full-stack software development." />
     <meta name="twitter:image" content="https://mahmoud-elgharib.me/General/mahmoud-profile.webp" />
+    <!--seo-end-->
 
     <!-- Structured Data: Person (Mahmoud El Gharib) -->
     <script type="application/ld+json">
@@ -83,10 +95,17 @@
       body.before-ready { opacity: 0; }
       body.ready { opacity: 1; transition: opacity 0.15s; }
     </style>
+    <noscript>
+      <!-- Reveal entrance-animated content when JavaScript is unavailable -->
+      <style>
+        [style*="opacity:0"], [style*="opacity: 0"] { opacity: 1 !important; transform: none !important; }
+      </style>
+    </noscript>
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root" data-ssr-path="<!--app-route-->"><!--app-html--></div>
+    <!--app-data-->
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

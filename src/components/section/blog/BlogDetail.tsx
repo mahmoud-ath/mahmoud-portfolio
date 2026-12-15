@@ -7,8 +7,8 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { markdownComponents } from "../../common/CodeBlock";
 import { getBlogBySlug } from "../../../lib/utils/blogUtils";
-import { BLOG_POSTS } from "../../../lib/data/blogs";
-import { useNavigate } from "react-router-dom";
+import { useAppData } from "../../../lib/data/AppDataContext";
+import { useNavigate } from "react-router";
 
 interface BlogDetailProps {
   slug: string;
@@ -90,8 +90,10 @@ function formatDate(dateStr: string) {
 
 export default function BlogDetail({ slug, onBack }: BlogDetailProps) {
   const navigate = useNavigate();
+  const { data } = useAppData();
+  const blogs = data.blogs;
   const [liked, setLiked] = useState(false);
-  const post = getBlogBySlug(slug);
+  const post = getBlogBySlug(slug, blogs);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -110,7 +112,7 @@ export default function BlogDetail({ slug, onBack }: BlogDetailProps) {
     );
   }
 
-  const relatedPosts = BLOG_POSTS.filter((p) => p.slug !== slug).slice(0, 3);
+  const relatedPosts = blogs.filter((p) => p.slug !== slug).slice(0, 3);
 
   return (
     <div className="bg-white dark:bg-slate-950 min-h-screen pb-8 sm:pb-12 transition-colors duration-500">

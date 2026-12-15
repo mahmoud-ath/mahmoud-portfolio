@@ -14,18 +14,6 @@ const DarkModeContext = createContext<DarkModeContextType | undefined>(undefined
 export const DarkModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [darkModeStyle, setDarkModeStyle] = useState<DarkModeStyle>('original');
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme-mode');
-    const savedStyle = localStorage.getItem('dark-mode-style') as DarkModeStyle | null;
-    const shouldBeDark = savedTheme ? savedTheme === 'dark' : true;
-    const style = savedStyle || 'original';
-    setIsDarkMode(shouldBeDark);
-    setDarkModeStyle(style);
-    applyTheme(shouldBeDark, style);
-    setIsLoading(false);
-  }, []);
 
   const applyTheme = (dark: boolean, style: DarkModeStyle) => {
     const root = document.documentElement;
@@ -37,6 +25,16 @@ export const DarkModeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       root.classList.remove('dark', 'theme-original', 'theme-github');
     }
   };
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme-mode');
+    const savedStyle = localStorage.getItem('dark-mode-style') as DarkModeStyle | null;
+    const shouldBeDark = savedTheme ? savedTheme === 'dark' : true;
+    const style = savedStyle || 'original';
+    setIsDarkMode(shouldBeDark);
+    setDarkModeStyle(style);
+    applyTheme(shouldBeDark, style);
+  }, []);
 
   const toggleDarkMode = () => {
     setIsDarkMode((prev) => {
@@ -55,10 +53,6 @@ export const DarkModeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return next;
     });
   };
-
-  if (isLoading) {
-    return <div className="bg-themeLight dark:bg-themeDark min-h-screen" />;
-  }
 
   return (
     <DarkModeContext.Provider value={{ isDarkMode, darkModeStyle, toggleDarkMode, cycleDarkStyle }}>

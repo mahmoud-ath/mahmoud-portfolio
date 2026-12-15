@@ -8,7 +8,10 @@
     "dev:server": "bun run api-server.js",
     "dev:all": "bun --bun vite & bun run api-server.js",
     "dev:admin": "echo 'Starting Admin...' && echo 'Run these in 2 terminals:' && echo '1. bun run dev:server' && echo '2. bun run dev'",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.tsx && node scripts/prerender.mjs",
+    "build:client": "vite build",
+    "build:ssr": "vite build --ssr src/entry-server.tsx",
+    "prerender": "node scripts/prerender.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
