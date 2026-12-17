@@ -155,6 +155,26 @@
       "credentialUrl": [
         "Experience/certifications/mckinsey-forward-cert.webp"
       ]
+    },
+    {
+      "id": "cert-3",
+      "name": "Building AI Agents with Multimodal Models",
+      "issuer": "NVIDIA",
+      "date": "Dec 2026",
+      "status": "active",
+      "image": "/Experience/certifications/nividia.webp",
+      "description": "Earned NVIDIA's Certificate of Competency in Building AI Agents with Multimodal Models, demonstrating competency in developing AI agents powered by multimodal models.",
+      "skills": [
+        "AI Agents",
+        "Multimodal AI",
+        "Generative AI",
+        "Large Language Models (LLMs)",
+        "NVIDIA AI Technologies"
+      ],
+      "credentialUrl": [
+        "/Experience/certifications/nividia-building-multimodal-model-ai-agent-2.webp"
+      ],
+      "credentialId": ""
     }
   ]
 }
